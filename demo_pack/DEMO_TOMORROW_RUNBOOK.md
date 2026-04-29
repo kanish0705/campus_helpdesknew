@@ -16,6 +16,8 @@ Use these files from this folder:
 - `demo_attendance_upload.xlsx`
 - `demo_announcements_upload.xlsx`
 - `demo_notification_students.csv`
+- `demo_parent_contacts_upload.xlsx`
+- `demo_parent_contacts_upload.csv`
 
 ## 3) Start commands (run in separate terminals)
 
@@ -47,7 +49,8 @@ Open `http://127.0.0.1:8000`, login as Admin, then perform:
 2. Timetable upload using `demo_timetable_upload.xlsx`.
 3. Attendance upload using `demo_attendance_upload.xlsx`.
 4. Announcements upload using `demo_announcements_upload.xlsx`.
-5. Show dashboard stats update and student view changes.
+5. Parent contact bulk upload using `demo_parent_contacts_upload.xlsx`.
+6. Show dashboard stats update and student view changes.
 
 ## 6) Student dashboard chatbot demo sequence
 

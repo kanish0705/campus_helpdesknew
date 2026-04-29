@@ -13,6 +13,8 @@ from sqlalchemy.orm import sessionmaker, Session
 from pydantic import BaseModel
 from typing import Optional, List, Dict, Any
 from datetime import datetime, date, timedelta
+import smtplib
+import ssl
 import io
 import os
 import json
@@ -23,9 +25,21 @@ import hashlib
 import httpx
 import math
 from openpyxl import load_workbook
+from email.message import EmailMessage
+from email.utils import formataddr
 
 # ============== ENVIRONMENT & CONFIG ==============
 GROQ_API_KEY = os.getenv("GROQ_API_KEY", "")
+FAST2SMS_API_KEY = os.getenv("FAST2SMS_API_KEY", "")
+FAST2SMS_URL = os.getenv("FAST2SMS_URL", "https://www.fast2sms.com/dev/bulkV2")
+FAST2SMS_SENDER_ID = os.getenv("FAST2SMS_SENDER_ID", "")
+SMTP_HOST = os.getenv("SMTP_HOST", "smtp.gmail.com")
+SMTP_PORT = int(os.getenv("SMTP_PORT", "587"))
+SMTP_USER = os.getenv("SMTP_USER", "kanish0705@gmail.com")
+SMTP_PASSWORD = os.getenv("SMTP_PASSWORD", "vzrc hdwt otzr wrpq")
+SMTP_FROM_EMAIL = os.getenv("SMTP_FROM_EMAIL", SMTP_USER)
+SMTP_FROM_NAME = os.getenv("SMTP_FROM_NAME", "Student Management Portal")
+SMTP_USE_TLS = os.getenv("SMTP_USE_TLS", "true").strip().lower() in {"1", "true", "yes", "on"}
 DATABASE_URL = "sqlite:///./campus.db"
 
 DEMO_USERS = [
@@ -246,6 +260,40 @@ class AcademicUnit(Base):
     created_by = Column(String(100), nullable=True)
     created_at = Column(DateTime, default=datetime.utcnow)
 
+
+class ParentContact(Base):
+    """Parent/Guardian contact information for students"""
+    __tablename__ = "parent_contacts"
+    id = Column(Integer, primary_key=True, index=True)
+    student_email = Column(String(100), unique=True, index=True)
+    student_roll = Column(String(20), nullable=True)
+    parent_name = Column(String(100))
+    parent_phone = Column(String(20), nullable=True)
+    parent_email = Column(String(100), nullable=True)
+    alternate_phone = Column(String(20), nullable=True)
+    relationship = Column(String(50), default="Father")  # Father, Mother, Guardian, Other
+    created_at = Column(DateTime, default=datetime.utcnow)
+    updated_at = Column(DateTime, default=datetime.utcnow, onupdate=datetime.utcnow)
+
+
+class ParentMessage(Base):
+    """Log of messages sent to parents"""
+    __tablename__ = "parent_messages"
+    id = Column(Integer, primary_key=True, index=True)
+    student_email = Column(String(100), index=True)
+    student_name = Column(String(100))
+    parent_phone = Column(String(20), nullable=True)
+    parent_email = Column(String(100), nullable=True)
+    message_type = Column(String(50), default="SMS")  # SMS, EMAIL, BOTH
+    subject = Column(String(200), nullable=True)  # For email
+    message_body = Column(Text)
+    template_used = Column(String(100), nullable=True)
+    sent_by = Column(String(100))  # Admin email who sent it
+    sent_at = Column(DateTime, default=datetime.utcnow, index=True)
+    status = Column(String(20), default="SENT")  # SENT, FAILED, PENDING
+    notes = Column(Text, nullable=True)
+
+
 def migrate_schema_if_needed():
     """Add newly introduced columns for existing SQLite databases."""
     with engine.connect() as conn:
@@ -433,6 +481,78 @@ class StudentCreateRequest(BaseModel):
     sem: int = 1
     password: Optional[str] = None
 
+
+class UserAdminCreateRequest(BaseModel):
+    email: str
+    name: str
+    password: Optional[str] = None
+    role: str = "STUDENT"
+    dept: Optional[str] = None
+    section: Optional[str] = None
+    sem: Optional[int] = 1
+    roll_number: Optional[str] = None
+
+
+class ParentContactCreate(BaseModel):
+    student_email: str
+    parent_name: str
+    parent_phone: Optional[str] = None
+    parent_email: Optional[str] = None
+    alternate_phone: Optional[str] = None
+    relationship: str = "Father"
+
+
+class ParentContactResponse(BaseModel):
+    id: int
+    student_email: str
+    student_name: Optional[str] = None
+    parent_name: str
+    parent_phone: Optional[str] = None
+    parent_email: Optional[str] = None
+    alternate_phone: Optional[str] = None
+    relationship: str
+    created_at: datetime
+
+
+class ParentMessageCreate(BaseModel):
+    student_email: str
+    message_type: str = "SMS"  # SMS, EMAIL, BOTH
+    subject: Optional[str] = None
+    message_body: str
+    template_used: Optional[str] = None
+
+
+class BulkParentMessageCreate(BaseModel):
+    student_emails: List[str]
+    message_type: str = "SMS"  # SMS, EMAIL, BOTH
+    subject: Optional[str] = None
+    message_body: str
+    template_used: Optional[str] = None
+
+
+class ParentMessageResponse(BaseModel):
+    id: int
+    student_email: str
+    student_name: str
+    parent_phone: Optional[str] = None
+    parent_email: Optional[str] = None
+    message_type: str
+    message_body: str
+    template_used: Optional[str] = None
+    sent_by: str
+    sent_at: datetime
+    status: str
+
+
+class StudentSearchResponse(BaseModel):
+    email: str
+    name: str
+    roll_number: str
+    dept: str
+    section: str
+    sem: int
+
+
 # ============== ATTENDANCE CALCULATION ENGINE ==============
 
 def calculate_attendance_percentage(attended: int, total: int) -> float:
@@ -503,6 +623,152 @@ def calculate_safe_bunks(
     return max(0, safe_bunks)
 
 
+def build_attendance_shortage_message(student: User, attendance: AttendanceResponse) -> Optional[Dict[str, str]]:
+    low_subjects = [subject for subject in attendance.subjects if subject.status in {"WARNING", "DANGER"}]
+    if not low_subjects and attendance.overall_status == "SAFE":
+        return None
+
+    subject_lines = []
+    for subject in sorted(low_subjects, key=lambda item: item.percentage):
+        safe_bunks = subject.safe_bunks if subject.safe_bunks is not None else 0
+        subject_lines.append(
+            f"{subject.subject_name}: {subject.percentage}% (need {subject.classes_needed or 0} more classes to reach {subject.threshold_target}%, safe bunks: {safe_bunks})"
+        )
+
+    if not subject_lines:
+        subject_lines.append(
+            f"Overall attendance is {attendance.overall_percentage}% and needs attention."
+        )
+
+    subject_text = f"Attendance shortage alert for {student.name}"
+    body_text = (
+        f"Attendance alert for {student.name} ({student.roll_number or student.email}).\n"
+        f"Overall attendance: {attendance.overall_percentage}% ({attendance.overall_status}).\n"
+        f"Subjects below threshold:\n- " + "\n- ".join(subject_lines) +
+        "\nPlease review this immediately."
+    )
+
+    return {
+        "subject": subject_text,
+        "body": body_text,
+    }
+
+
+def should_send_auto_attendance_alert(db: Session, student_email: str, subject_name: Optional[str] = None, cooldown_hours: int = 24) -> bool:
+    cutoff = datetime.utcnow() - timedelta(hours=cooldown_hours)
+    query = db.query(ParentMessage).filter(
+        ParentMessage.student_email == student_email,
+        ParentMessage.template_used == "AUTO_ATTENDANCE_SHORTAGE",
+        ParentMessage.sent_at >= cutoff,
+    )
+    return query.first() is None
+
+
+def deliver_parent_message(
+    db: Session,
+    admin: User,
+    student: User,
+    parent_contact: ParentContact,
+    message_type: str,
+    subject_text: str,
+    body_text: str,
+    template_used: Optional[str] = None,
+) -> Dict[str, Any]:
+    normalized_message_type = (message_type or "SMS").upper()
+    if normalized_message_type not in ["SMS", "EMAIL", "BOTH"]:
+        raise HTTPException(status_code=400, detail="Message type must be SMS, EMAIL, or BOTH")
+
+    if normalized_message_type in ["SMS", "BOTH"] and not parent_contact.parent_phone:
+        raise HTTPException(status_code=400, detail="Parent phone number not available for SMS")
+    if normalized_message_type in ["EMAIL", "BOTH"] and not parent_contact.parent_email:
+        raise HTTPException(status_code=400, detail="Parent email not available for email")
+
+    delivery_results = {"sms": False, "email": False}
+    delivery_notes: List[str] = []
+
+    if normalized_message_type in ["SMS", "BOTH"] and parent_contact.parent_phone:
+        sms_result = send_sms_via_fast2sms(parent_contact.parent_phone, body_text)
+        delivery_results["sms"] = bool(sms_result.get("success"))
+        delivery_notes.append(sms_result.get("message", "SMS result unavailable"))
+
+    if normalized_message_type in ["EMAIL", "BOTH"] and parent_contact.parent_email:
+        email_result = send_email_via_smtp(parent_contact.parent_email, subject_text, body_text)
+        delivery_results["email"] = bool(email_result.get("success"))
+        delivery_notes.append(email_result.get("message", "Email result unavailable"))
+
+    if not (delivery_results["sms"] or delivery_results["email"]):
+        raise HTTPException(
+            status_code=500,
+            detail=(
+                "Message delivery failed. Configure FAST2SMS_API_KEY for SMS and SMTP_HOST/SMTP_USER/SMTP_PASSWORD for email, "
+                "then retry."
+            ),
+        )
+
+    overall_status = "SENT" if delivery_results["sms"] and delivery_results["email"] else "PARTIAL"
+    message_record = ParentMessage(
+        student_email=student.email,
+        student_name=student.name,
+        parent_phone=parent_contact.parent_phone,
+        parent_email=parent_contact.parent_email,
+        message_type=normalized_message_type,
+        subject=subject_text,
+        message_body=body_text,
+        template_used=template_used,
+        sent_by=admin.email,
+        sent_at=datetime.utcnow(),
+        status=overall_status,
+        notes="; ".join(delivery_notes) if delivery_notes else "Delivered",
+    )
+
+    db.add(message_record)
+    db.commit()
+    db.refresh(message_record)
+
+    return {
+        "success": True,
+        "message_id": message_record.id,
+        "student_email": student.email,
+        "student_name": student.name,
+        "parent_name": parent_contact.parent_name,
+        "delivery_status": overall_status,
+        "sms_delivered": delivery_results["sms"],
+        "email_delivered": delivery_results["email"],
+        "sent_at": message_record.sent_at,
+        "notes": message_record.notes,
+    }
+
+
+def maybe_send_attendance_shortage_alert(
+    db: Session,
+    admin: User,
+    student: User,
+    subject_name: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    attendance = get_student_attendance(db, student.email)
+    alert_payload = build_attendance_shortage_message(student, attendance)
+    if not alert_payload:
+        return None
+
+    if not should_send_auto_attendance_alert(db, student.email, subject_name):
+        return {"success": True, "skipped": True, "reason": "recent alert already sent"}
+
+    parent_contact = ensure_sample_parent_contact_for_student(db, student)
+    try:
+        return deliver_parent_message(
+            db=db,
+            admin=admin,
+            student=student,
+            parent_contact=parent_contact,
+            message_type="BOTH",
+            subject_text=alert_payload["subject"],
+            body_text=alert_payload["body"],
+            template_used="AUTO_ATTENDANCE_SHORTAGE",
+        )
+    except Exception as exc:
+        return {"success": False, "error": str(exc)}
+
+
 def csv_to_list(raw: Optional[str]) -> List[str]:
     if not raw:
         return []
@@ -524,6 +790,108 @@ def list_to_csv(values: Optional[List[Any]]) -> Optional[str]:
         return None
     cleaned = [str(v).strip() for v in values if str(v).strip()]
     return ",".join(cleaned) if cleaned else None
+
+
+def normalize_phone_number(phone_number: Optional[str]) -> str:
+    digits = re.sub(r"\D", "", str(phone_number or ""))
+    if len(digits) == 10:
+        return f"+91{digits}"
+    if len(digits) == 12 and digits.startswith("91"):
+        return f"+{digits}"
+    if len(digits) == 13 and digits.startswith("091"):
+        return f"+{digits[1:]}"
+    if phone_number and str(phone_number).strip().startswith("+"):
+        return str(phone_number).strip()
+    return f"+{digits}" if digits else ""
+
+
+def send_sms_via_fast2sms(phone_number: str, message: str) -> Dict[str, Any]:
+    if not FAST2SMS_API_KEY:
+        return {
+            "success": False,
+            "message": "FAST2SMS_API_KEY is not configured",
+            "error": "SMS credentials missing",
+        }
+
+    normalized_phone = normalize_phone_number(phone_number)
+    if not normalized_phone or len(re.sub(r"\D", "", normalized_phone)) < 10:
+        return {
+            "success": False,
+            "message": f"Invalid phone number: {phone_number}",
+            "error": "Invalid phone number",
+        }
+
+    payload: Dict[str, Any] = {
+        "route": "q",
+        "message": message[:160],
+        "numbers": normalized_phone,
+    }
+    if FAST2SMS_SENDER_ID:
+        payload["sender_id"] = FAST2SMS_SENDER_ID
+
+    headers = {
+        "authorization": FAST2SMS_API_KEY,
+        "Content-Type": "application/json",
+    }
+
+    try:
+        response = httpx.post(FAST2SMS_URL, headers=headers, json=payload, timeout=15)
+        data = response.json() if response.content else {}
+
+        if response.status_code == 200 and data.get("return"):
+            return {
+                "success": True,
+                "message": f"SMS sent to {normalized_phone}",
+                "request_id": data.get("request_id") or data.get("id"),
+                "raw": data,
+            }
+
+        return {
+            "success": False,
+            "message": data.get("message") or f"SMS API error: HTTP {response.status_code}",
+            "error": data.get("error") or f"HTTP {response.status_code}",
+            "raw": data,
+        }
+    except Exception as exc:
+        return {
+            "success": False,
+            "message": f"SMS delivery failed: {exc}",
+            "error": str(exc),
+        }
+
+
+def send_email_via_smtp(to_email: str, subject: str, body: str) -> Dict[str, Any]:
+    if not SMTP_HOST or not SMTP_USER or not SMTP_PASSWORD or not SMTP_FROM_EMAIL:
+        return {
+            "success": False,
+            "message": "SMTP configuration is incomplete",
+            "error": "Email credentials missing",
+        }
+
+    message = EmailMessage()
+    message["Subject"] = subject
+    message["From"] = formataddr((SMTP_FROM_NAME, SMTP_FROM_EMAIL))
+    message["To"] = to_email
+    message.set_content(body)
+
+    try:
+        context = ssl.create_default_context()
+        with smtplib.SMTP(SMTP_HOST, SMTP_PORT, timeout=20) as server:
+            if SMTP_USE_TLS:
+                server.starttls(context=context)
+            server.login(SMTP_USER, SMTP_PASSWORD)
+            server.send_message(message)
+
+        return {
+            "success": True,
+            "message": f"Email sent to {to_email}",
+        }
+    except Exception as exc:
+        return {
+            "success": False,
+            "message": f"Email delivery failed: {exc}",
+            "error": str(exc),
+        }
 
 
 def get_admin_or_403(db: Session, admin_email: str):
@@ -706,6 +1074,59 @@ def ensure_sample_student_data(db: Session, user: User):
     ensure_sample_resources_for_scope(db, user.dept, user.section, user.sem)
 
 
+def ensure_sample_parent_contacts(db: Session):
+    """Seed demo parent contacts when none exist so parent messaging can be tested."""
+    if db.query(ParentContact).count() > 0:
+        return
+
+    students = db.query(User).filter(User.role == "STUDENT").all()
+    demo_contacts = []
+    for index, student in enumerate(students, start=1):
+        digits = str(9000000000 + index)
+        demo_contacts.append(
+            ParentContact(
+                student_email=student.email,
+                student_roll=student.roll_number,
+                parent_name=f"Parent of {student.name}",
+                parent_phone=f"+91{digits[-10:]}",
+                parent_email=f"parent.{student.roll_number.lower()}@example.com",
+                alternate_phone=None,
+                relationship="Father" if index % 2 else "Mother",
+                created_at=datetime.utcnow(),
+                updated_at=datetime.utcnow(),
+            )
+        )
+
+    if demo_contacts:
+        db.add_all(demo_contacts)
+        db.commit()
+
+
+def ensure_sample_parent_contact_for_student(db: Session, student: User):
+    """Create a demo parent contact for a student if none exists yet."""
+    existing = db.query(ParentContact).filter(ParentContact.student_email == student.email).first()
+    if existing:
+        return existing
+
+    roll_suffix = re.sub(r"\D", "", student.roll_number or student.email) or "0001"
+    roll_suffix = roll_suffix[-4:].rjust(4, "0")
+    sample_contact = ParentContact(
+        student_email=student.email,
+        student_roll=student.roll_number,
+        parent_name=f"Parent of {student.name}",
+        parent_phone=f"+9199{roll_suffix}000",
+        parent_email=f"parent.{student.roll_number.lower()}@example.com" if student.roll_number else f"parent.{student.email.split('@')[0]}@example.com",
+        alternate_phone=None,
+        relationship="Father",
+        created_at=datetime.utcnow(),
+        updated_at=datetime.utcnow(),
+    )
+    db.add(sample_contact)
+    db.commit()
+    db.refresh(sample_contact)
+    return sample_contact
+
+
 def announcement_visible_for_user(announcement: Announcement, user: User) -> bool:
     user_dept = (user.dept or "").strip().upper()
     user_section = (user.section or "").strip().upper()
@@ -824,6 +1245,14 @@ def normalize_department(raw_department: str) -> str:
 
 def normalize_section(raw_section: str) -> str:
     return (raw_section or "").strip().upper()
+
+
+def normalize_user_role(raw_role: str) -> str:
+    return (raw_role or "STUDENT").strip().upper()
+
+
+def normalize_name_token(raw_name: str) -> str:
+    return re.sub(r"\s+", " ", (raw_name or "").strip()).lower()
 
 
 def parse_semester_value(raw_sem: str) -> int:
@@ -979,6 +1408,15 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
+# ============== STATIC FILES CONFIGURATION ==============
+from fastapi.staticfiles import StaticFiles
+from pathlib import Path
+import os
+
+project_dir = Path(__file__).parent.resolve()
+
+app.mount("/static", StaticFiles(directory=str(project_dir)), name="static")
+
 # ============== CREATE DATABASE TABLES ==============
 Base.metadata.create_all(bind=engine)
 
@@ -1006,6 +1444,7 @@ def login(request: LoginRequest, db: Session = Depends(get_db)):
         raise HTTPException(status_code=401, detail="Invalid email or password")
 
     ensure_sample_student_data(db, user)
+    ensure_sample_parent_contacts(db)
     return user
 
 # ============== DASHBOARD ENDPOINTS ==============
@@ -1764,6 +2203,7 @@ def record_attendance(
     
     db.commit()
     db.refresh(summary)
+    maybe_send_attendance_shortage_alert(db, admin, user, subject_name)
     return {"success": True, "message": "Attendance recorded"}
 
 @app.get("/admin/attendance")
@@ -1841,6 +2281,7 @@ def update_attendance(
     
     db.commit()
     db.refresh(summary)
+    maybe_send_attendance_shortage_alert(db, admin, user, subject_name)
     return {"success": True, "message": f"Attendance for {subject_name} updated"}
 
 @app.delete("/admin/attendance/{student_email}/{subject_name}")
@@ -1890,6 +2331,7 @@ async def upload_attendance_excel(
     idx = {name: headers.index(name) for name in required}
     updated = 0
     created = 0
+    touched_emails = set()
 
     for row in rows[1:]:
         if not row or row[idx["student_email"]] is None:
@@ -1931,8 +2373,24 @@ async def upload_attendance_excel(
             ))
             created += 1
 
+        touched_emails.add(student_email.lower())
+
     db.commit()
-    return {"success": True, "created": created, "updated": updated, "message": "Attendance Excel processed"}
+
+    alerted = 0
+    for student_email in sorted(touched_emails):
+        student = db.query(User).filter(User.email == student_email, User.role == "STUDENT").first()
+        if not student:
+            continue
+        if admin.dept != "ALL" and student.dept != admin.dept:
+            continue
+        if admin.section != "ALL" and student.section != admin.section:
+            continue
+        alert_result = maybe_send_attendance_shortage_alert(db, admin, student)
+        if alert_result and alert_result.get("success") and not alert_result.get("skipped"):
+            alerted += 1
+
+    return {"success": True, "created": created, "updated": updated, "alerts_sent": alerted, "message": "Attendance Excel processed"}
 
 
 @app.post("/admin/timetable/upload-excel")
@@ -2180,6 +2638,11 @@ async def bulk_upload_students(
     dept_idx = coalesce_header_index(headers, ["department", "dept"])
     section_idx = coalesce_header_index(headers, ["section"])
     sem_idx = coalesce_header_index(headers, ["sem", "semester"])
+    parent_name_idx = coalesce_header_index(headers, ["parent_name", "guardian_name", "parent_guardian_name"])
+    parent_phone_idx = coalesce_header_index(headers, ["parent_phone", "phone", "guardian_phone", "parent_mobile"])
+    parent_email_idx = coalesce_header_index(headers, ["parent_email", "guardian_email"])
+    parent_alt_phone_idx = coalesce_header_index(headers, ["alternate_phone", "parent_alternate", "guardian_alternate_phone"])
+    parent_relationship_idx = coalesce_header_index(headers, ["relationship", "parent_relationship", "guardian_relationship"])
 
     missing = []
     if name_idx is None:
@@ -2203,6 +2666,8 @@ async def bulk_upload_students(
     seen_usernames: set = set()
 
     created = 0
+    parent_contacts_created = 0
+    parent_contacts_updated = 0
     errors: List[Dict[str, Any]] = []
     credentials: List[Dict[str, str]] = []
 
@@ -2221,6 +2686,11 @@ async def bulk_upload_students(
         department = normalize_department(get_cell(dept_idx))
         section = get_cell(section_idx).upper() if section_idx is not None else "A"
         sem_raw = get_cell(sem_idx) if sem_idx is not None else "1"
+        parent_name = get_cell(parent_name_idx)
+        parent_phone = get_cell(parent_phone_idx)
+        parent_email = get_cell(parent_email_idx).lower()
+        parent_alternate_phone = get_cell(parent_alt_phone_idx)
+        parent_relationship = get_cell(parent_relationship_idx) or "Father"
 
         if not name or not email or not roll_number or not department:
             errors.append({
@@ -2243,6 +2713,48 @@ async def bulk_upload_students(
                 "error": "Invalid email format",
             })
             continue
+
+        has_parent_data = any([
+            parent_name,
+            parent_phone,
+            parent_email,
+            parent_alternate_phone,
+            parent_relationship and parent_relationship != "Father",
+        ])
+
+        if has_parent_data:
+            if not parent_name:
+                errors.append({
+                    "row_number": row_index,
+                    "name": name,
+                    "email": email,
+                    "roll_number": roll_number,
+                    "department": department,
+                    "error": "Parent name is required when parent columns are provided",
+                })
+                continue
+
+            if not parent_phone and not parent_email:
+                errors.append({
+                    "row_number": row_index,
+                    "name": name,
+                    "email": email,
+                    "roll_number": roll_number,
+                    "department": department,
+                    "error": "At least one parent contact method (phone/email) is required",
+                })
+                continue
+
+            if parent_email and not is_valid_email(parent_email):
+                errors.append({
+                    "row_number": row_index,
+                    "name": name,
+                    "email": email,
+                    "roll_number": roll_number,
+                    "department": department,
+                    "error": "Invalid parent email format",
+                })
+                continue
 
         try:
             sem = parse_semester_value(sem_raw)
@@ -2327,6 +2839,33 @@ async def bulk_upload_students(
             password=hash_password(default_password),
         ))
 
+        if has_parent_data:
+            existing_parent = db.query(ParentContact).filter(
+                ParentContact.student_email == email
+            ).first()
+            if existing_parent:
+                existing_parent.student_roll = roll_number
+                existing_parent.parent_name = parent_name
+                existing_parent.parent_phone = parent_phone or None
+                existing_parent.parent_email = parent_email or None
+                existing_parent.alternate_phone = parent_alternate_phone or None
+                existing_parent.relationship = parent_relationship
+                existing_parent.updated_at = datetime.utcnow()
+                parent_contacts_updated += 1
+            else:
+                db.add(ParentContact(
+                    student_email=email,
+                    student_roll=roll_number,
+                    parent_name=parent_name,
+                    parent_phone=parent_phone or None,
+                    parent_email=parent_email or None,
+                    alternate_phone=parent_alternate_phone or None,
+                    relationship=parent_relationship,
+                    created_at=datetime.utcnow(),
+                    updated_at=datetime.utcnow(),
+                ))
+                parent_contacts_created += 1
+
         seen_emails.add(email)
         seen_rolls.add(roll_number)
         seen_usernames.add(username)
@@ -2362,6 +2901,8 @@ async def bulk_upload_students(
         "failed_count": len(errors),
         "notifications_requested": send_notifications,
         "notifications_sent": notifications_sent,
+        "parent_contacts_created": parent_contacts_created,
+        "parent_contacts_updated": parent_contacts_updated,
         "credentials": credentials,
         "error_report_id": report_id,
         "error_report_download_url": (
@@ -2369,6 +2910,230 @@ async def bulk_upload_students(
             if report_id else None
         ),
     }
+
+
+@app.post("/admin/parents/bulk-upload")
+async def bulk_upload_parent_contacts(
+    admin_email: str = Form(...),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db)
+):
+    """Create or update parent contacts from CSV/XLSX using student name and USN."""
+    admin = get_admin_or_403(db, admin_email)
+
+    file_name = (file.filename or "").strip()
+    ext = os.path.splitext(file_name)[1].lower()
+    if ext not in [".csv", ".xlsx"]:
+        raise HTTPException(status_code=400, detail="Only .csv and .xlsx files are allowed")
+
+    file_bytes = await file.read()
+    if not file_bytes:
+        raise HTTPException(status_code=400, detail="Uploaded file is empty")
+    if len(file_bytes) > MAX_UPLOAD_SIZE_BYTES:
+        raise HTTPException(status_code=400, detail="File too large. Maximum allowed size is 5 MB")
+
+    rows: List[List[Any]] = []
+    headers: List[str] = []
+
+    if ext == ".csv":
+        try:
+            decoded = file_bytes.decode("utf-8-sig")
+        except UnicodeDecodeError:
+            raise HTTPException(status_code=400, detail="CSV must be UTF-8 encoded")
+
+        reader = csv.reader(io.StringIO(decoded))
+        csv_rows = list(reader)
+        if not csv_rows:
+            raise HTTPException(status_code=400, detail="CSV is empty")
+        headers = [normalize_excel_header(cell) for cell in csv_rows[0]]
+        rows = [list(r) for r in csv_rows[1:]]
+    else:
+        workbook = load_workbook(filename=io.BytesIO(file_bytes), data_only=True)
+        sheet = workbook.active
+        xlsx_rows = list(sheet.iter_rows(values_only=True))
+        if not xlsx_rows:
+            raise HTTPException(status_code=400, detail="Excel is empty")
+        headers = [normalize_excel_header(cell) for cell in xlsx_rows[0]]
+        rows = [list(r) for r in xlsx_rows[1:]]
+
+    student_name_idx = coalesce_header_index(headers, ["student_name", "name", "full_name"])
+    usn_idx = coalesce_header_index(headers, ["usn", "roll_number", "roll", "roll_no", "register_number"])
+    parent_name_idx = coalesce_header_index(headers, ["parent_name", "guardian_name", "parent_guardian_name"])
+    parent_phone_idx = coalesce_header_index(headers, ["parent_phone", "phone", "guardian_phone", "parent_mobile"])
+    parent_email_idx = coalesce_header_index(headers, ["parent_email", "guardian_email"])
+    parent_alt_phone_idx = coalesce_header_index(headers, ["alternate_phone", "parent_alternate", "guardian_alternate_phone"])
+    parent_relationship_idx = coalesce_header_index(headers, ["relationship", "parent_relationship", "guardian_relationship"])
+
+    missing = []
+    if student_name_idx is None:
+        missing.append("Student Name")
+    if usn_idx is None:
+        missing.append("USN")
+    if parent_name_idx is None:
+        missing.append("Parent Name")
+    if missing:
+        raise HTTPException(status_code=400, detail=f"Missing required columns: {', '.join(missing)}")
+
+    created = 0
+    updated = 0
+    errors: List[Dict[str, Any]] = []
+    results: List[Dict[str, Any]] = []
+
+    def get_cell(row: List[Any], idx: Optional[int]) -> str:
+        if idx is None or idx >= len(row) or row[idx] is None:
+            return ""
+        return str(row[idx]).strip()
+
+    for row_index, row in enumerate(rows, start=2):
+        if not row or all(cell is None or str(cell).strip() == "" for cell in row):
+            continue
+
+        student_name = get_cell(row, student_name_idx)
+        usn = get_cell(row, usn_idx).upper()
+        parent_name = get_cell(row, parent_name_idx)
+        parent_phone = get_cell(row, parent_phone_idx)
+        parent_email = get_cell(row, parent_email_idx).lower()
+        alternate_phone = get_cell(row, parent_alt_phone_idx)
+        relationship = get_cell(row, parent_relationship_idx) or "Father"
+
+        if not student_name or not usn or not parent_name:
+            errors.append({
+                "row_number": row_index,
+                "student_name": student_name,
+                "usn": usn,
+                "parent_name": parent_name,
+                "error": "Missing required fields",
+            })
+            continue
+
+        student = db.query(User).filter(
+            User.role == "STUDENT",
+            User.roll_number == usn,
+        ).first()
+        if not student:
+            errors.append({
+                "row_number": row_index,
+                "student_name": student_name,
+                "usn": usn,
+                "parent_name": parent_name,
+                "error": "Student USN not found",
+            })
+            continue
+
+        if normalize_name_token(student.name) != normalize_name_token(student_name):
+            errors.append({
+                "row_number": row_index,
+                "student_name": student_name,
+                "usn": usn,
+                "parent_name": parent_name,
+                "error": "Student name does not match the USN record",
+            })
+            continue
+
+        assert_role_barrier(admin, student.dept, student.section)
+
+        if not parent_phone and not parent_email:
+            errors.append({
+                "row_number": row_index,
+                "student_name": student_name,
+                "usn": usn,
+                "parent_name": parent_name,
+                "error": "At least one parent contact method (phone/email) is required",
+            })
+            continue
+
+        if parent_email and not is_valid_email(parent_email):
+            errors.append({
+                "row_number": row_index,
+                "student_name": student_name,
+                "usn": usn,
+                "parent_name": parent_name,
+                "error": "Invalid parent email format",
+            })
+            continue
+
+        existing_parent = db.query(ParentContact).filter(
+            ParentContact.student_email == student.email
+        ).first()
+
+        if existing_parent:
+            existing_parent.student_roll = student.roll_number
+            existing_parent.parent_name = parent_name.strip()
+            existing_parent.parent_phone = parent_phone or None
+            existing_parent.parent_email = parent_email or None
+            existing_parent.alternate_phone = alternate_phone or None
+            existing_parent.relationship = relationship
+            existing_parent.updated_at = datetime.utcnow()
+            updated += 1
+            action = "updated"
+        else:
+            db.add(ParentContact(
+                student_email=student.email,
+                student_roll=student.roll_number,
+                parent_name=parent_name.strip(),
+                parent_phone=parent_phone or None,
+                parent_email=parent_email or None,
+                alternate_phone=alternate_phone or None,
+                relationship=relationship,
+                created_at=datetime.utcnow(),
+                updated_at=datetime.utcnow(),
+            ))
+            created += 1
+            action = "created"
+
+        results.append({
+            "row_number": row_index,
+            "student_name": student.name,
+            "usn": student.roll_number,
+            "parent_name": parent_name.strip(),
+            "action": action,
+        })
+
+    db.commit()
+
+    report_id = None
+    if errors:
+        os.makedirs(BULK_REPORTS_DIR, exist_ok=True)
+        report_id = secrets.token_hex(8)
+        report_path = os.path.join(BULK_REPORTS_DIR, f"bulk_parent_upload_errors_{report_id}.csv")
+        with open(report_path, "w", newline="", encoding="utf-8") as csvfile:
+            writer = csv.DictWriter(
+                csvfile,
+                fieldnames=["row_number", "student_name", "usn", "parent_name", "error"],
+            )
+            writer.writeheader()
+            writer.writerows(errors)
+
+    return {
+        "success": len(errors) == 0,
+        "message": "Parent contacts uploaded" if not errors else "Parent contacts uploaded with row errors",
+        "created_count": created,
+        "updated_count": updated,
+        "failed_count": len(errors),
+        "results": results,
+        "error_report_id": report_id,
+        "error_report_download_url": (
+            f"/admin/parents/bulk-upload/error-report/{report_id}?admin_email={admin_email}"
+            if report_id else None
+        ),
+    }
+
+
+@app.get("/admin/parents/bulk-upload/error-report/{report_id}")
+def download_bulk_parent_upload_error_report(report_id: str, admin_email: str, db: Session = Depends(get_db)):
+    """Download CSV error report generated during parent bulk upload."""
+    get_admin_or_403(db, admin_email)
+
+    safe_report_id = re.sub(r"[^a-f0-9]", "", report_id.lower())
+    report_path = os.path.join(BULK_REPORTS_DIR, f"bulk_parent_upload_errors_{safe_report_id}.csv")
+    if not os.path.exists(report_path):
+        raise HTTPException(status_code=404, detail="Error report not found")
+
+    return FileResponse(
+        report_path,
+        media_type="text/csv",
+        filename=f"bulk_parent_upload_errors_{safe_report_id}.csv",
+    )
 
 
 @app.get("/admin/students/bulk-upload/error-report/{report_id}")
@@ -2658,6 +3423,359 @@ def delete_admin_student(student_email: str, admin_email: str, db: Session = Dep
     db.delete(student)
     db.commit()
     return {"success": True, "message": "Student deleted"}
+
+
+@app.get("/admin/users")
+def list_admin_users(
+    admin_email: str,
+    role: Optional[str] = None,
+    dept: Optional[str] = None,
+    section: Optional[str] = None,
+    db: Session = Depends(get_db),
+):
+    """List all users for admin management."""
+    admin = get_admin_or_403(db, admin_email)
+
+    query = db.query(User)
+    if admin.dept != "ALL":
+        query = query.filter(User.dept == admin.dept)
+    if admin.section != "ALL":
+        query = query.filter(User.section == admin.section)
+
+    if role:
+        query = query.filter(User.role == normalize_user_role(role))
+    if dept:
+        query = query.filter(User.dept == normalize_department(dept))
+    if section:
+        query = query.filter(User.section == normalize_section(section))
+
+    users = query.order_by(User.role, User.dept, User.section, User.name).all()
+    return {
+        "users": [
+            {
+                "id": user.id,
+                "email": user.email,
+                "name": user.name,
+                "role": user.role,
+                "dept": user.dept,
+                "section": user.section,
+                "sem": user.sem,
+                "roll_number": user.roll_number,
+                "username": user.username,
+            }
+            for user in users
+        ],
+        "count": len(users),
+    }
+
+
+@app.post("/admin/users")
+def create_admin_user(data: UserAdminCreateRequest, admin_email: str, db: Session = Depends(get_db)):
+    """Create a user account for admin management."""
+    admin = get_admin_or_403(db, admin_email)
+
+    email = (data.email or "").strip().lower()
+    name = (data.name or "").strip()
+    role = normalize_user_role(data.role or "STUDENT")
+    dept = normalize_department(data.dept or ("ALL" if role == "ADMIN" else ""))
+    section = normalize_section(data.section or ("ALL" if role == "ADMIN" else ""))
+    sem = int(data.sem or 0)
+    roll_number = (data.roll_number or "").strip().upper()
+
+    if not email or not name:
+        raise HTTPException(status_code=400, detail="Email and name are required")
+    if not is_valid_email(email):
+        raise HTTPException(status_code=400, detail="Invalid email format")
+    if role not in {"ADMIN", "STUDENT"}:
+        raise HTTPException(status_code=400, detail="Role must be ADMIN or STUDENT")
+
+    if role == "STUDENT":
+        if not roll_number:
+            raise HTTPException(status_code=400, detail="Roll number is required for students")
+        if not dept or not section:
+            raise HTTPException(status_code=400, detail="Department and section are required for students")
+        if sem < 1:
+            raise HTTPException(status_code=400, detail="Semester must be >= 1")
+    else:
+        dept = dept or "ALL"
+        section = section or "ALL"
+        sem = sem or 0
+        roll_number = roll_number or f"ADMIN{secrets.token_hex(3).upper()}"
+
+    if admin.dept != "ALL" and role == "STUDENT" and dept != admin.dept:
+        raise HTTPException(status_code=403, detail="Cannot create user outside admin department")
+    if admin.section != "ALL" and role == "STUDENT" and section != admin.section:
+        raise HTTPException(status_code=403, detail="Cannot create user outside admin section")
+
+    if db.query(User).filter(User.email == email).first():
+        raise HTTPException(status_code=400, detail="Email already exists")
+    if roll_number and db.query(User).filter(User.roll_number == roll_number).first():
+        raise HTTPException(status_code=400, detail="Roll number already exists")
+    if roll_number and db.query(User).filter(User.username == roll_number).first():
+        raise HTTPException(status_code=400, detail="Username conflict for roll number")
+
+    plain_password = (data.password or "").strip() or generate_default_password()
+    user = User(
+        email=email,
+        name=name,
+        username=roll_number,
+        roll_number=roll_number,
+        role=role,
+        dept=dept,
+        section=section,
+        sem=sem,
+        password=hash_password(plain_password),
+    )
+    db.add(user)
+
+    if role == "STUDENT":
+        existing_unit = db.query(AcademicUnit).filter(
+            AcademicUnit.dept == dept,
+            AcademicUnit.section == section,
+        ).first()
+        if not existing_unit:
+            db.add(AcademicUnit(dept=dept, section=section, created_by=admin.email))
+
+    db.commit()
+
+    return {
+        "success": True,
+        "message": "User created",
+        "user": {
+            "id": user.id,
+            "email": user.email,
+            "name": user.name,
+            "role": user.role,
+            "dept": user.dept,
+            "section": user.section,
+            "sem": user.sem,
+            "roll_number": user.roll_number,
+            "password": plain_password,
+        },
+    }
+
+
+@app.put("/admin/users/{user_email}")
+def update_admin_user(user_email: str, data: UserAdminCreateRequest, admin_email: str, db: Session = Depends(get_db)):
+    """Update a user account for admin management."""
+    admin = get_admin_or_403(db, admin_email)
+    current_email = (user_email or "").strip().lower()
+    user = db.query(User).filter(User.email == current_email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    new_email = (data.email or "").strip().lower()
+    new_name = (data.name or "").strip()
+    new_role = normalize_user_role(data.role or user.role)
+    new_dept = normalize_department(data.dept or user.dept or "")
+    new_section = normalize_section(data.section or user.section or "")
+    new_sem = int(data.sem or 0)
+    new_roll = (data.roll_number or user.roll_number or "").strip().upper()
+
+    if not new_email or not new_name:
+        raise HTTPException(status_code=400, detail="Email and name are required")
+    if not is_valid_email(new_email):
+        raise HTTPException(status_code=400, detail="Invalid email format")
+    if new_role not in {"ADMIN", "STUDENT"}:
+        raise HTTPException(status_code=400, detail="Role must be ADMIN or STUDENT")
+
+    if new_role == "STUDENT":
+        if not new_roll:
+            raise HTTPException(status_code=400, detail="Roll number is required for students")
+        if not new_dept or not new_section:
+            raise HTTPException(status_code=400, detail="Department and section are required for students")
+        if new_sem < 1:
+            raise HTTPException(status_code=400, detail="Semester must be >= 1")
+    else:
+        new_dept = new_dept or "ALL"
+        new_section = new_section or "ALL"
+        new_sem = new_sem or 0
+        new_roll = new_roll or user.roll_number or f"ADMIN{secrets.token_hex(3).upper()}"
+
+    if admin.dept != "ALL" and new_role == "STUDENT" and new_dept != admin.dept:
+        raise HTTPException(status_code=403, detail="Cannot update user outside admin department")
+    if admin.section != "ALL" and new_role == "STUDENT" and new_section != admin.section:
+        raise HTTPException(status_code=403, detail="Cannot update user outside admin section")
+
+    duplicate_email = db.query(User).filter(User.email == new_email, User.id != user.id).first()
+    if duplicate_email:
+        raise HTTPException(status_code=400, detail="Email already exists")
+    if new_roll:
+        duplicate_roll = db.query(User).filter(User.roll_number == new_roll, User.id != user.id).first()
+        if duplicate_roll:
+            raise HTTPException(status_code=400, detail="Roll number already exists")
+
+    user.email = new_email
+    user.name = new_name
+    user.role = new_role
+    user.dept = new_dept
+    user.section = new_section
+    user.sem = new_sem
+    user.roll_number = new_roll
+    user.username = new_roll
+    if data.password and data.password.strip():
+        user.password = hash_password(data.password.strip())
+
+    if new_role == "STUDENT":
+        existing_unit = db.query(AcademicUnit).filter(
+            AcademicUnit.dept == new_dept,
+            AcademicUnit.section == new_section,
+        ).first()
+        if not existing_unit:
+            db.add(AcademicUnit(dept=new_dept, section=new_section, created_by=admin.email))
+
+    db.commit()
+    db.refresh(user)
+    return {
+        "success": True,
+        "message": "User updated",
+        "user": {
+            "id": user.id,
+            "email": user.email,
+            "name": user.name,
+            "role": user.role,
+            "dept": user.dept,
+            "section": user.section,
+            "sem": user.sem,
+            "roll_number": user.roll_number,
+        },
+    }
+
+
+@app.delete("/admin/users/{user_email}")
+def delete_admin_user(user_email: str, admin_email: str, db: Session = Depends(get_db)):
+    """Delete a user account for admin management."""
+    admin = get_admin_or_403(db, admin_email)
+    email = (user_email or "").strip().lower()
+    user = db.query(User).filter(User.email == email).first()
+    if not user:
+        raise HTTPException(status_code=404, detail="User not found")
+
+    if admin.dept != "ALL" and user.dept != admin.dept and user.role == "STUDENT":
+        raise HTTPException(status_code=403, detail="Cannot delete user outside admin department")
+    if admin.section != "ALL" and user.section != admin.section and user.role == "STUDENT":
+        raise HTTPException(status_code=403, detail="Cannot delete user outside admin section")
+
+    db.delete(user)
+    db.commit()
+    return {"success": True, "message": "User deleted"}
+
+
+@app.post("/admin/users/bulk-upload")
+async def bulk_upload_admin_users(
+    admin_email_form: Optional[str] = Form(None, alias="admin_email"),
+    admin_email_query: Optional[str] = Query(None, alias="admin_email"),
+    file: UploadFile = File(...),
+    db: Session = Depends(get_db),
+):
+    """Bulk upload users from CSV/XLSX."""
+    admin_email = admin_email_form or admin_email_query or ""
+    admin = get_admin_or_403(db, admin_email)
+
+    filename = (file.filename or "").lower()
+    file_bytes = await file.read()
+
+    rows: List[Dict[str, Any]] = []
+    if filename.endswith(".csv"):
+        text_stream = io.StringIO(file_bytes.decode("utf-8-sig"))
+        reader = csv.DictReader(text_stream)
+        rows = [dict(row) for row in reader]
+    else:
+        workbook = load_workbook(filename=io.BytesIO(file_bytes), data_only=True)
+        sheet = workbook.active
+        raw_rows = list(sheet.iter_rows(values_only=True))
+        if not raw_rows:
+            raise HTTPException(status_code=400, detail="Excel file is empty")
+        headers = [str(cell).strip().lower() if cell is not None else "" for cell in raw_rows[0]]
+        for raw_row in raw_rows[1:]:
+            if not raw_row or all(cell is None for cell in raw_row):
+                continue
+            row = {headers[i]: raw_row[i] for i in range(min(len(headers), len(raw_row)))}
+            rows.append(row)
+
+    created = 0
+    updated = 0
+    errors: List[Dict[str, Any]] = []
+    results: List[Dict[str, Any]] = []
+
+    for index, row in enumerate(rows, start=2):
+        try:
+            email = str(row.get("email") or row.get("user_email") or row.get("login_email") or "").strip().lower()
+            name = str(row.get("name") or row.get("full_name") or "").strip()
+            role = normalize_user_role(row.get("role") or "STUDENT")
+            password = str(row.get("password") or "").strip() or None
+            dept = str(row.get("dept") or row.get("department") or "").strip()
+            section = str(row.get("section") or "").strip()
+            sem_value = row.get("sem") or row.get("semester") or 1
+            roll_number = str(row.get("roll_number") or row.get("roll") or "").strip()
+
+            if not email or not name:
+                raise HTTPException(status_code=400, detail="Email and name are required")
+
+            existing = db.query(User).filter(User.email == email).first()
+            payload = UserAdminCreateRequest(
+                email=email,
+                name=name,
+                password=password,
+                role=role,
+                dept=dept,
+                section=section,
+                sem=int(sem_value or 0),
+                roll_number=roll_number,
+            )
+
+            if existing:
+                update_admin_user(email, payload, admin_email, db)
+                updated += 1
+                action = "updated"
+            else:
+                create_admin_user(payload, admin_email, db)
+                created += 1
+                action = "created"
+
+            results.append({"row": index, "email": email, "name": name, "role": role, "action": action})
+        except Exception as exc:
+            errors.append({"row": index, "error": str(exc)})
+
+    report_id = None
+    if errors:
+        report_id = secrets.token_hex(8)
+        report_path = os.path.join(BULK_REPORTS_DIR, f"bulk_users_upload_errors_{report_id}.csv")
+        os.makedirs(BULK_REPORTS_DIR, exist_ok=True)
+        with open(report_path, "w", newline="", encoding="utf-8") as handle:
+            writer = csv.DictWriter(handle, fieldnames=["row", "error"])
+            writer.writeheader()
+            writer.writerows(errors)
+
+    return {
+        "success": len(errors) == 0,
+        "message": "Users uploaded" if not errors else "Users uploaded with row errors",
+        "created_count": created,
+        "updated_count": updated,
+        "failed_count": len(errors),
+        "results": results,
+        "error_report_id": report_id,
+        "error_report_download_url": (
+            f"/admin/users/bulk-upload/error-report/{report_id}?admin_email={admin_email}"
+            if report_id else None
+        ),
+    }
+
+
+@app.get("/admin/users/bulk-upload/error-report/{report_id}")
+def download_bulk_user_upload_error_report(report_id: str, admin_email: str, db: Session = Depends(get_db)):
+    """Download CSV error report generated during user bulk upload."""
+    get_admin_or_403(db, admin_email)
+    safe_report_id = re.sub(r"[^a-f0-9]", "", report_id.lower())
+    report_path = os.path.join(BULK_REPORTS_DIR, f"bulk_users_upload_errors_{safe_report_id}.csv")
+    if not os.path.exists(report_path):
+        raise HTTPException(status_code=404, detail="Error report not found")
+
+    return FileResponse(
+        report_path,
+        media_type="text/csv",
+        filename=f"bulk_users_upload_errors_{safe_report_id}.csv",
+    )
 
 
 @app.put("/admin/academic-options")
@@ -3031,40 +4149,379 @@ def generate_assistant_local_response(message: str, user, attendance, timetable,
     # Default response
     return "I can help with attendance, schedule, announcements, and any college-related questions in normal language. Try asking in your own words, like 'how is my attendance now?' or 'placement details please'."
 
+# ============== PARENT MESSAGING ENDPOINTS ==============
+
+@app.get("/admin/students/search", response_model=List[StudentSearchResponse])
+def search_students(query: str, admin_email: str, db: Session = Depends(get_db)):
+    """
+    Search students by name, email, or roll number.
+    Respects admin's department/section scope barriers.
+    Verbatim requirement: "Admin can search and select an individual student"
+    """
+    admin = get_admin_or_403(db, admin_email)
+    
+    search_term = query.strip().lower() if query else ""
+    if not search_term:
+        raise HTTPException(status_code=400, detail="Search query cannot be empty")
+    
+    # Build query with scope barriers
+    db_query = db.query(User).filter(User.role == "STUDENT")
+    
+    if admin.dept != "ALL":
+        db_query = db_query.filter(User.dept == admin.dept)
+    if admin.section != "ALL":
+        db_query = db_query.filter(User.section == admin.section)
+    
+    # Search across multiple fields
+    results = db_query.filter(
+        (func.lower(User.name).contains(search_term)) |
+        (func.lower(User.email).contains(search_term)) |
+        (func.lower(User.roll_number).contains(search_term))
+    ).limit(50).all()
+    
+    return [
+        StudentSearchResponse(
+            email=student.email,
+            name=student.name,
+            roll_number=student.roll_number or "",
+            dept=student.dept,
+            section=student.section,
+            sem=student.sem
+        )
+        for student in results
+    ]
+
+
+@app.get("/admin/parents/{student_email}", response_model=ParentContactResponse)
+def get_parent_contact(student_email: str, admin_email: str, db: Session = Depends(get_db)):
+    """
+    Fetch parent contact details for a specific student.
+    Verbatim requirement: "Automatically fetch the parent's contact details (phone/email)"
+    """
+    admin = get_admin_or_403(db, admin_email)
+    
+    normalized_email = student_email.strip().lower()
+    
+    # Verify student exists and is within admin scope
+    student = db.query(User).filter(
+        User.email == normalized_email,
+        User.role == "STUDENT"
+    ).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+    
+    assert_role_barrier(admin, student.dept, student.section)
+    parent_contact = ensure_sample_parent_contact_for_student(db, student)
+    
+    return ParentContactResponse(
+        id=parent_contact.id,
+        student_email=parent_contact.student_email,
+        parent_name=parent_contact.parent_name,
+        parent_phone=parent_contact.parent_phone,
+        parent_email=parent_contact.parent_email,
+        alternate_phone=parent_contact.alternate_phone,
+        relationship=parent_contact.relationship,
+        created_at=parent_contact.created_at
+    )
+
+
+@app.post("/admin/parents/{student_email}", response_model=dict)
+def create_or_update_parent_contact(
+    student_email: str,
+    data: ParentContactCreate,
+    admin_email: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Create or update parent contact information for a student.
+    Used when admin needs to capture/edit parent details before sending messages.
+    """
+    admin = get_admin_or_403(db, admin_email)
+    
+    normalized_email = student_email.strip().lower()
+    
+    # Verify student exists and is within admin scope
+    student = db.query(User).filter(
+        User.email == normalized_email,
+        User.role == "STUDENT"
+    ).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+    
+    assert_role_barrier(admin, student.dept, student.section)
+    
+    # Normalize input email
+    normalized_input_email = data.student_email.strip().lower()
+    if normalized_input_email != normalized_email:
+        raise HTTPException(status_code=400, detail="Student email mismatch")
+    
+    # Check for required fields
+    if not data.parent_name or not data.parent_name.strip():
+        raise HTTPException(status_code=400, detail="Parent name is required")
+    
+    if not data.parent_phone and not data.parent_email:
+        raise HTTPException(status_code=400, detail="At least one contact method (phone or email) is required")
+    
+    # Validate email if provided
+    if data.parent_email and not is_valid_email(data.parent_email):
+        raise HTTPException(status_code=400, detail="Invalid parent email format")
+    
+    # Check if parent contact exists
+    existing = db.query(ParentContact).filter(
+        ParentContact.student_email == normalized_email
+    ).first()
+    
+    if existing:
+        # Update existing contact
+        existing.parent_name = data.parent_name.strip()
+        existing.parent_phone = (data.parent_phone or "").strip() or None
+        existing.parent_email = (data.parent_email or "").strip().lower() or None
+        existing.alternate_phone = (data.alternate_phone or "").strip() or None
+        existing.relationship = data.relationship
+        existing.updated_at = datetime.utcnow()
+        db.commit()
+        return {
+            "success": True,
+            "message": "Parent contact updated",
+            "action": "updated",
+            "student_email": normalized_email,
+            "parent_name": existing.parent_name
+        }
+    else:
+        # Create new contact
+        parent_contact = ParentContact(
+            student_email=normalized_email,
+            student_roll=student.roll_number,
+            parent_name=data.parent_name.strip(),
+            parent_phone=(data.parent_phone or "").strip() or None,
+            parent_email=(data.parent_email or "").strip().lower() or None,
+            alternate_phone=(data.alternate_phone or "").strip() or None,
+            relationship=data.relationship,
+            created_at=datetime.utcnow(),
+            updated_at=datetime.utcnow()
+        )
+        db.add(parent_contact)
+        db.commit()
+        return {
+            "success": True,
+            "message": "Parent contact created",
+            "action": "created",
+            "student_email": normalized_email,
+            "parent_name": parent_contact.parent_name
+        }
+
+
+@app.post("/admin/send-parent-message", response_model=dict)
+def send_parent_message(
+    data: ParentMessageCreate,
+    admin_email: str,
+    db: Session = Depends(get_db)
+):
+    """
+    Send a message to a student's parent via SMS/EMAIL.
+    Verbatim requirement: "Compose and send a message directly to that student's parent"
+    Requirement: "Ensure the message delivery system is reliable and working correctly"
+    """
+    admin = get_admin_or_403(db, admin_email)
+    
+    normalized_email = data.student_email.strip().lower()
+    
+    # Verify student exists and is within admin scope
+    student = db.query(User).filter(
+        User.email == normalized_email,
+        User.role == "STUDENT"
+    ).first()
+    if not student:
+        raise HTTPException(status_code=404, detail="Student not found")
+    
+    assert_role_barrier(admin, student.dept, student.section)
+    parent_contact = ensure_sample_parent_contact_for_student(db, student)
+    
+    # Validate message content
+    if not data.message_body or not data.message_body.strip():
+        raise HTTPException(status_code=400, detail="Message body cannot be empty")
+    
+    subject_text = data.subject or f"Message regarding {student.name}'s studies"
+    body_text = data.message_body.strip()
+
+    result = deliver_parent_message(
+        db=db,
+        admin=admin,
+        student=student,
+        parent_contact=parent_contact,
+        message_type=data.message_type,
+        subject_text=subject_text,
+        body_text=body_text,
+        template_used=data.template_used,
+    )
+    
+    return {
+        "success": True,
+        "message": "Message sent successfully",
+        **result,
+    }
+
+
+@app.post("/admin/send-parent-messages/bulk", response_model=dict)
+def send_parent_messages_bulk(
+    data: BulkParentMessageCreate,
+    admin_email: str,
+    db: Session = Depends(get_db)
+):
+    admin = get_admin_or_403(db, admin_email)
+
+    if not data.student_emails:
+        raise HTTPException(status_code=400, detail="Select at least one student")
+    if not data.message_body or not data.message_body.strip():
+        raise HTTPException(status_code=400, detail="Message body cannot be empty")
+
+    message_type = (data.message_type or "SMS").upper()
+    if message_type not in ["SMS", "EMAIL", "BOTH"]:
+        raise HTTPException(status_code=400, detail="Message type must be SMS, EMAIL, or BOTH")
+
+    unique_emails = []
+    seen_emails = set()
+    for raw_email in data.student_emails:
+        normalized_email = (raw_email or "").strip().lower()
+        if normalized_email and normalized_email not in seen_emails:
+            unique_emails.append(normalized_email)
+            seen_emails.add(normalized_email)
+
+    results = []
+    failed = []
+    subject_text = data.subject or "Message from college admin"
+    body_text = data.message_body.strip()
+
+    for student_email in unique_emails:
+        student = db.query(User).filter(User.email == student_email, User.role == "STUDENT").first()
+        if not student:
+            failed.append({"student_email": student_email, "error": "Student not found"})
+            continue
+
+        try:
+            assert_role_barrier(admin, student.dept, student.section)
+            parent_contact = ensure_sample_parent_contact_for_student(db, student)
+            result = deliver_parent_message(
+                db=db,
+                admin=admin,
+                student=student,
+                parent_contact=parent_contact,
+                message_type=message_type,
+                subject_text=subject_text,
+                body_text=body_text,
+                template_used=data.template_used,
+            )
+            results.append(result)
+        except Exception as exc:
+            failed.append({"student_email": student_email, "error": str(exc)})
+
+    return {
+        "success": len(results) > 0,
+        "message": "Bulk parent messages processed",
+        "requested": len(unique_emails),
+        "sent": len(results),
+        "failed": len(failed),
+        "results": results,
+        "errors": failed,
+    }
+
+
+@app.get("/admin/parent-messages", response_model=dict)
+def get_parent_messages_history(
+    admin_email: str,
+    filter_student_email: Optional[str] = None,
+    filter_status: Optional[str] = None,
+    limit: int = 100,
+    db: Session = Depends(get_db)
+):
+    """
+    Get history of all messages sent to parents by this admin.
+    Optional filter: Specific requirement - "maintain a log/history of messages sent"
+    """
+    admin = get_admin_or_403(db, admin_email)
+    
+    # Build query - admin can only see messages they sent
+    query = db.query(ParentMessage).filter(
+        ParentMessage.sent_by == admin.email
+    )
+    
+    # Apply filters
+    if filter_student_email:
+        normalized_email = filter_student_email.strip().lower()
+        # Verify student is within admin scope
+        student = db.query(User).filter(
+            User.email == normalized_email,
+            User.role == "STUDENT"
+        ).first()
+        if student:
+            assert_role_barrier(admin, student.dept, student.section)
+            query = query.filter(ParentMessage.student_email == normalized_email)
+        else:
+            raise HTTPException(status_code=404, detail="Student not found")
+    
+    if filter_status:
+        valid_statuses = ["SENT", "FAILED", "PENDING", "PARTIAL"]
+        if filter_status.upper() in valid_statuses:
+            query = query.filter(ParentMessage.status == filter_status.upper())
+    
+    # Get messages ordered by most recent first
+    messages = query.order_by(ParentMessage.sent_at.desc()).limit(limit).all()
+    
+    return {
+        "success": True,
+        "count": len(messages),
+        "messages": [
+            {
+                "id": msg.id,
+                "student_email": msg.student_email,
+                "student_name": msg.student_name,
+                "parent_name": parent_contact.parent_name if (parent_contact := db.query(ParentContact).filter(ParentContact.student_email == msg.student_email).first()) else "Unknown",
+                "message_type": msg.message_type,
+                "message_preview": msg.message_body[:100] + "..." if len(msg.message_body) > 100 else msg.message_body,
+                "template_used": msg.template_used,
+                "sent_at": msg.sent_at,
+                "status": msg.status,
+                "notes": msg.notes
+            }
+            for msg in messages
+        ]
+    }
+
 # ============== INITIALIZATION ==============
 
-@app.get("/")
-def root():
-    """Serve frontend entry point on root path."""
-    if os.path.exists("index.html"):
-        return FileResponse("index.html")
-    return {
-        "service": "Student Management Portal",
-        "version": "3.0",
-        "status": "running",
-        "assistant": "Intelligent Student Assistant"
-    }
 
 
 @app.get("/tailwind.min.css")
 def serve_tailwind_css():
     """Serve locally hosted Tailwind stylesheet."""
-    if os.path.exists("tailwind.min.css"):
-        return FileResponse("tailwind.min.css", media_type="text/css")
+    css_path = project_dir / "tailwind.min.css"
+    if css_path.exists():
+        return FileResponse(str(css_path), media_type="text/css")
     raise HTTPException(status_code=404, detail="tailwind.min.css not found")
 
 
 @app.get("/script.js")
 def serve_script():
     """Serve frontend JavaScript bundle."""
-    if os.path.exists("script.js"):
-        return FileResponse("script.js")
+    script_path = project_dir / "script.js"
+    if script_path.exists():
+        return FileResponse(str(script_path))
     raise HTTPException(status_code=404, detail="script.js not found")
 
 
 @app.get("/index.html")
 def serve_index_file():
     """Serve frontend HTML explicitly."""
-    if os.path.exists("index.html"):
-        return FileResponse("index.html")
+    index_path = project_dir / "index.html"
+    if index_path.exists():
+        return FileResponse(str(index_path))
+    raise HTTPException(status_code=404, detail="index.html not found")
+
+
+@app.get("/")
+def serve_index_root():
+    """Serve frontend entry point at root."""
+    index_path = project_dir / "index.html"
+    if index_path.exists():
+        return FileResponse(str(index_path))
     raise HTTPException(status_code=404, detail="index.html not found")

@@ -1,0 +1,6 @@
+student_name,usn,parent_name,parent_phone,parent_email,alternate_phone,relationship
+Ananya Rao,24CSE301,Suresh Rao,+919800001301,suresh.rao@example.com,+919800009999,Father
+Karthik N,24CSE302,Lakshmi N,+919800001302,lakshmi.n@example.com,,Mother
+Meera Iyer,24CSE303,Ravindra Iyer,+919800001303,ravindra.iyer@example.com,+919800008888,Father
+Rohit S,24CSE304,Shobha S,+919800001304,shobha.s@example.com,,Mother
+Nisha P,24CSE305,Prakash P,+919800001305,prakash.p@example.com,+919800007777,Guardian

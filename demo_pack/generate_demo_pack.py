@@ -15,6 +15,13 @@ def write_xlsx(path: Path, headers, rows):
     wb.save(path)
 
 
+def write_csv(path: Path, headers, rows):
+    with path.open("w", newline="", encoding="utf-8") as f:
+        writer = csv.writer(f)
+        writer.writerow(headers)
+        writer.writerows(rows)
+
+
 # 1) Students bulk upload (CSV + XLSX)
 students_headers = ["name", "email", "roll_number", "department", "section", "semester"]
 students_rows = [
@@ -107,9 +114,26 @@ notif_rows = [
     ["S102", "Isha Verma", "+919900001002", "Mrs. Verma"],
     ["S103", "Dev Patel", "+919900001003", "Mr. Patel"],
 ]
-with (BASE / "demo_notification_students.csv").open("w", newline="", encoding="utf-8") as f:
-    writer = csv.writer(f)
-    writer.writerow(notif_headers)
-    writer.writerows(notif_rows)
+write_csv(BASE / "demo_notification_students.csv", notif_headers, notif_rows)
+
+# 6) Parent contact bulk upload sample
+parent_headers = [
+    "student_name",
+    "usn",
+    "parent_name",
+    "parent_phone",
+    "parent_email",
+    "alternate_phone",
+    "relationship",
+]
+parent_rows = [
+    ["Ananya Rao", "24CSE301", "Suresh Rao", "+919800001301", "suresh.rao@example.com", "+919800009999", "Father"],
+    ["Karthik N", "24CSE302", "Lakshmi N", "+919800001302", "lakshmi.n@example.com", "", "Mother"],
+    ["Meera Iyer", "24CSE303", "Ravindra Iyer", "+919800001303", "ravindra.iyer@example.com", "+919800008888", "Father"],
+    ["Rohit S", "24CSE304", "Shobha S", "+919800001304", "shobha.s@example.com", "", "Mother"],
+    ["Nisha P", "24CSE305", "Prakash P", "+919800001305", "prakash.p@example.com", "+919800007777", "Guardian"],
+]
+write_csv(BASE / "demo_parent_contacts_upload.csv", parent_headers, parent_rows)
+write_xlsx(BASE / "demo_parent_contacts_upload.xlsx", parent_headers, parent_rows)
 
 print("Demo pack generated in:", BASE)

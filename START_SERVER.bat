@@ -11,6 +11,15 @@ echo.
 
 cd /d "%~dp0"
 
+REM Parent notification email configuration
+set SMTP_HOST=smtp.gmail.com
+set SMTP_PORT=587
+set SMTP_USER=kanish0705@gmail.com
+set SMTP_PASSWORD=gjnj jaut wbwm owrg
+set SMTP_FROM_EMAIL=kanish0705@gmail.com
+set SMTP_FROM_NAME=kanish2005
+set SMTP_USE_TLS=true
+
 python -c "import fastapi, uvicorn, sqlalchemy, pydantic, openpyxl" >nul 2>&1
 if errorlevel 1 (
     echo ERROR: Required packages not installed!

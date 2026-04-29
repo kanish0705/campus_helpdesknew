@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Admin Panel - Notification System</title>
+    <title>Notification System - Admin Panel</title>
     <style>
         * {
             margin: 0;
@@ -12,22 +12,22 @@
         }
 
         :root {
-            --primary-color: #3498db;
-            --secondary-color: #2ecc71;
-            --danger-color: #e74c3c;
-            --warning-color: #f39c12;
-            --dark-bg: #2c3e50;
-            --light-bg: #ecf0f1;
+            --primary-color: #8b5cf6;
+            --secondary-color: #ec4899;
+            --danger-color: #ef4444;
+            --warning-color: #f59e0b;
+            --dark-bg: #1f1535;
+            --light-bg: #f8f5fc;
             --white: #ffffff;
-            --text-dark: #2c3e50;
-            --text-light: #7f8c8d;
-            --border-color: #bdc3c7;
-            --shadow: 0 2px 10px rgba(0,0,0,0.1);
+            --text-dark: #1f1535;
+            --text-light: #8b7ba8;
+            --border-color: #e9d5ff;
+            --shadow: 0 4px 15px rgba(139, 92, 246, 0.15);
         }
 
         body {
             font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
-            background-color: var(--light-bg);
+            background: linear-gradient(135deg, #f8f5fc 0%, #faf5ff 100%);
             color: var(--text-dark);
             line-height: 1.6;
         }
@@ -40,7 +40,7 @@
 
         /* ============ SIDEBAR ============ */
         .sidebar {
-            background-color: var(--dark-bg);
+            background: linear-gradient(180deg, #1f1535 0%, #2d1b4e 100%);
             color: var(--white);
             padding: 20px 0;
             position: fixed;
@@ -50,22 +50,25 @@
             height: 100vh;
             overflow-y: auto;
             box-shadow: var(--shadow);
+            border-right: 2px solid rgba(139, 92, 246, 0.2);
         }
 
         .sidebar-header {
             padding: 20px 15px;
             border-bottom: 2px solid var(--primary-color);
             margin-bottom: 20px;
+            background: rgba(139, 92, 246, 0.1);
         }
 
         .sidebar-header h1 {
             font-size: 18px;
             margin-bottom: 5px;
+            color: #c4b5fd;
         }
 
         .sidebar-header p {
             font-size: 12px;
-            color: rgba(255,255,255,0.7);
+            color: rgba(196, 181, 253, 0.6);
         }
 
         .sidebar-menu {
@@ -88,9 +91,9 @@
         .sidebar-menu a:hover,
         .sidebar-menu a.active {
             padding-left: 25px;
-            background-color: rgba(52, 152, 219, 0.2);
+            background-color: rgba(139, 92, 246, 0.25);
             border-left-color: var(--primary-color);
-            color: var(--white);
+            color: #e9d5ff;
         }
 
         /* ============ MAIN CONTENT ============ */
@@ -104,15 +107,17 @@
             justify-content: space-between;
             align-items: center;
             margin-bottom: 30px;
-            background: var(--white);
+            background: linear-gradient(135deg, var(--white) 0%, #faf5ff 100%);
             padding: 20px 25px;
-            border-radius: 8px;
+            border-radius: 12px;
             box-shadow: var(--shadow);
+            border-left: 4px solid var(--primary-color);
         }
 
         .header h1 {
             font-size: 28px;
-            color: var(--text-dark);
+            color: var(--primary-color);
+            font-weight: 700;
         }
 
         .header-info {
@@ -127,13 +132,13 @@
             font-size: 12px;
             font-weight: bold;
         }
-
-        .status-badge.online {
-            background-color: #d5f4e6;
-            color: #27ae60;
+beafe;
+            color: #1e40af;
         }
 
         .status-badge.offline {
+            background-color: #fee2e2;
+            color: #991b1line {
             background-color: #fdeaea;
             color: #c0392b;
         }
@@ -227,14 +232,14 @@
         }
 
         .btn-primary {
-            background-color: var(--primary-color);
+            background: linear-gradient(135deg, var(--primary-color) 0%, #a78bfa 100%);
             color: var(--white);
         }
 
         .btn-primary:hover {
-            background-color: #2980b9;
+            background: linear-gradient(135deg, #7c3aed 0%, #8b5cf6 100%);
             transform: translateY(-2px);
-            box-shadow: 0 5px 15px rgba(52, 152, 219, 0.3);
+            box-shadow: 0 8px 20px rgba(139, 92, 246, 0.4);
         }
 
         .btn-success {
@@ -315,11 +320,12 @@
         }
 
         .stat-card {
-            background: var(--white);
+            background: linear-gradient(135deg, var(--white) 0%, #faf5ff 100%);
             padding: 20px;
-            border-radius: 8px;
+            border-radius: 12px;
             box-shadow: var(--shadow);
             text-align: center;
+            border-top: 3px solid var(--primary-color);
         }
 
         .stat-card h3 {
@@ -338,11 +344,11 @@
         }
 
         .stat-card.success .number {
-            color: var(--secondary-color);
+            color: #10b981;
         }
 
         .stat-card.danger .number {
-            color: var(--danger-color);
+            color: #ef4444;
         }
 
         /* ============ TABS ============ */
@@ -387,9 +393,9 @@
         }
 
         .alert-success {
-            background-color: #d5f4e6;
-            color: #186a3b;
-            border-left-color: var(--secondary-color);
+            background-color: #dbeafe;
+            color: #0c4a6e;
+            border-left-color: #1e40af;
         }
 
         .alert-error {
@@ -539,8 +545,8 @@
         <!-- SIDEBAR -->
         <div class="sidebar">
             <div class="sidebar-header">
-                <h1>📢 Notification</h1>
-                <p>Admin Panel v1.0</p>
+                <h1>� Notify</h1>
+                <p>Notification Admin v2.0</p>
             </div>
 
             <ul class="sidebar-menu">

@@ -4,7 +4,8 @@
     <meta charset="UTF-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
     <title>Student Management Portal</title>
-    <link rel="stylesheet" href="tailwind.min.css">
+    <link rel="stylesheet" href="/tailwind.min.css">
+    <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css">
     <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css">
     <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700;800&display=swap" rel="stylesheet">
     <!-- XLSX Library for Excel parsing -->
@@ -512,6 +513,58 @@
             color: white;
           font-size: clamp(2rem, 4vw, 3rem);
         }
+
+        /* Cleaner sidebar/admin button styling */
+        #appSidebar .nav-item {
+          background: transparent !important;
+          color: #0f172a !important;
+          border: 1px solid transparent !important;
+          box-shadow: none !important;
+        }
+
+        #appSidebar .nav-item:hover {
+          background: #e0f2fe !important;
+          border-color: #7dd3fc !important;
+          color: #0284c7 !important;
+        }
+
+        #appSidebar .nav-item.active {
+          background: linear-gradient(135deg, #dff4ff 0%, #bfeaff 100%) !important;
+          border-color: #7dd3fc !important;
+          color: #0369a1 !important;
+        }
+
+        #appSidebar .nav-item.active i,
+        #appSidebar .nav-item:hover i {
+          color: inherit !important;
+        }
+
+        #appSidebar .nav-item span,
+        #appSidebar .nav-item i {
+          color: inherit !important;
+        }
+
+        #appSidebar button:not(.nav-item):not(.sidebar-toggle) {
+          background: #87ceeb !important;
+          border-color: #38bdf8 !important;
+          color: #ffffff !important;
+        }
+
+        #appSidebar button:not(.nav-item):not(.sidebar-toggle):hover {
+          background: #38bdf8 !important;
+          border-color: #0ea5e9 !important;
+        }
+
+        .sidebar-toggle {
+          background: #87ceeb !important;
+          border-color: #38bdf8 !important;
+          color: #ffffff !important;
+        }
+
+        .sidebar-toggle:hover {
+          background: #38bdf8 !important;
+          border-color: #0ea5e9 !important;
+        }
     </style>
 </head>
 <body class="bg-gray-50 min-h-screen">
@@ -626,6 +679,9 @@
                     </button>
                     <button onclick="switchView('manage-students')" class="nav-item w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-gray-50 transition">
                         <i class="fas fa-user-graduate w-5"></i><span>Manage Students</span>
+                    </button>
+                    <button onclick="switchView('send-parent-messages')" class="nav-item w-full flex items-center space-x-3 px-4 py-3 rounded-xl text-gray-600 hover:bg-gray-50 transition">
+                        <i class="fas fa-comment-dots w-5"></i><span>Send Parent Messages</span>
                     </button>
                 </div>
             </nav>
@@ -1005,10 +1061,10 @@
                             </h3>
                             <div class="flex items-center gap-2">
                                 <input id="announcementExcelInput" type="file" accept=".xlsx,.xls" class="hidden" onchange="uploadAnnouncementsExcel()">
-                                <button onclick="document.getElementById('announcementExcelInput').click()" class="px-4 py-2 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 transition text-sm">
+                                <button onclick="document.getElementById('announcementExcelInput').click()" class="px-4 py-2 bg-sky-500 text-white rounded-lg hover:bg-sky-600 transition text-sm">
                                     <i class="fas fa-file-excel mr-2"></i>Upload Excel
                                 </button>
-                                <button onclick="loadAllAnnouncements()" class="px-4 py-2 bg-amber-500 text-white rounded-lg hover:bg-amber-600 transition text-sm">
+                                <button onclick="loadAllAnnouncements()" class="px-4 py-2 bg-sky-500 text-white rounded-lg hover:bg-sky-600 transition text-sm">
                                     <i class="fas fa-sync mr-2"></i>Refresh
                                 </button>
                             </div>
@@ -1036,7 +1092,7 @@
                             <p class="text-xs text-gray-500">Click options to toggle multiple selections. If none selected, target is treated as all.</p>
                         </div>
                         <div class="p-4 bg-gradient-to-r from-emerald-50 to-teal-50 border-2 border-emerald-500 rounded-lg">
-                            <button onclick="createAnnouncement()" class="w-full px-6 py-4 bg-gradient-to-r from-emerald-500 to-emerald-600 text-white rounded-lg hover:shadow-xl transform hover:-translate-y-1 transition font-bold text-lg cursor-pointer">
+                            <button onclick="createAnnouncement()" class="w-full px-6 py-4 bg-gradient-to-r from-sky-400 to-sky-500 text-white rounded-lg hover:shadow-xl transform hover:-translate-y-1 transition font-bold text-lg cursor-pointer">
                                 <i class="fas fa-paper-plane mr-2"></i>✈️ POST ANNOUNCEMENT NOW ✈️
                             </button>
                         </div>
@@ -1072,11 +1128,11 @@
                             </h3>
                             <div class="flex items-center gap-2">
                                 <input id="attendanceExcelInput" type="file" accept=".xlsx,.xls" class="hidden" onchange="uploadAttendanceExcel()">
-                                <button onclick="document.getElementById('attendanceExcelInput').click()" class="px-4 py-2 bg-indigo-500 text-white rounded-lg hover:bg-indigo-600 transition text-sm">
-                                    <i class="fas fa-file-excel mr-2"></i>Upload Excel
+                                <button onclick="document.getElementById('attendanceExcelInput').click()" class="btn btn-info">
+                                    <i class="fas fa-file-excel"></i>Upload Excel
                                 </button>
-                                <button onclick="loadAllAttendance()" class="px-4 py-2 bg-purple-500 text-white rounded-lg hover:bg-purple-600 transition text-sm">
-                                    <i class="fas fa-sync mr-2"></i>Refresh
+                                <button onclick="loadAllAttendance()" class="btn btn-info">
+                                    <i class="fas fa-sync"></i>Refresh
                                 </button>
                             </div>
                         </div>
@@ -1085,8 +1141,8 @@
                             <input id="newAttSubject" type="text" placeholder="Subject" class="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none">
                             <input id="newAttAttended" type="number" placeholder="Attended" class="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none">
                             <input id="newAttTotal" type="number" placeholder="Total" class="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-primary-500 outline-none">
-                            <button onclick="createAttendanceRecord()" class="px-6 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition text-sm font-bold border-2 border-emerald-700 shadow-md">
-                                <i class="fas fa-check-circle mr-2"></i>➕ ADD/UPDATE
+                            <button onclick="createAttendanceRecord()" class="btn btn-primary btn-lg">
+                                <i class="fas fa-check-circle"></i>ADD/UPDATE
                             </button>
                         </div>
                         <div id="attendanceManagementContent" class="w-full overflow-x-auto">
@@ -1192,20 +1248,20 @@
                             <h3 class="font-semibold text-gray-800">
                                 <i class="fas fa-user-plus text-indigo-500 mr-2"></i>Bulk Student Upload
                             </h3>
-                            <button onclick="document.getElementById('bulkStudentFileInput').click()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition text-sm font-medium">
-                                <i class="fas fa-file-upload mr-2"></i>Select File
+                            <button onclick="document.getElementById('bulkStudentFileInput').click()" class="btn btn-info btn-sm">
+                                <i class="fas fa-file-upload"></i>Select File
                             </button>
                         </div>
                         <div class="p-6 border-b border-gray-100 space-y-4">
                             <input id="bulkStudentFileInput" type="file" accept=".csv,.xlsx" class="hidden">
-                            <p class="text-sm text-gray-600">Upload a .csv or .xlsx file with columns: Name, Email, Roll Number, Department. Optional columns: Section, Sem.</p>
+                            <p class="text-sm text-gray-600">Upload a .csv or .xlsx file with columns: Name, Email, Roll Number, Department. Optional columns: Section, Sem, Parent Name, Parent Phone, Parent Email, Alternate Phone, Relationship.</p>
                             <label class="inline-flex items-center gap-2 text-sm text-gray-700">
                                 <input id="bulkNotifyStudents" type="checkbox" class="rounded border-gray-300 text-indigo-600 focus:ring-indigo-500">
                                 <span>Simulate notification dispatch (email/SMS placeholder)</span>
                             </label>
                             <div class="flex flex-wrap gap-3">
-                                <button onclick="uploadBulkStudents()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition text-sm font-medium">
-                                    <i class="fas fa-users mr-2"></i>Upload & Create Accounts
+                                <button onclick="uploadBulkStudents()" class="btn btn-primary">
+                                    <i class="fas fa-users"></i>Upload & Create Accounts
                                 </button>
                             </div>
                             <div id="bulkUploadSummary" class="hidden p-4 rounded-lg border border-gray-200 bg-gray-50 text-sm text-gray-700"></div>
@@ -1234,6 +1290,50 @@
                             </div>
                         </div>
                     </div>
+
+                      <div class="mt-6 bg-white rounded-xl shadow-sm border border-gray-100">
+                        <div class="p-6 border-b border-gray-100 flex items-center justify-between">
+                          <h3 class="font-semibold text-gray-800">
+                            <i class="fas fa-user-friends text-rose-500 mr-2"></i>Bulk Parent Contact Upload
+                          </h3>
+                          <button onclick="document.getElementById('bulkParentFileInput').click()" class="btn btn-info btn-sm">
+                            <i class="fas fa-file-upload"></i>Select File
+                          </button>
+                        </div>
+                        <div class="p-6 border-b border-gray-100 space-y-4">
+                          <input id="bulkParentFileInput" type="file" accept=".csv,.xlsx" class="hidden">
+                          <p class="text-sm text-gray-600">Upload a .csv or .xlsx file with columns: Student Name, USN, Parent Name, Parent Phone, Parent Email. Optional columns: Alternate Phone, Relationship.</p>
+                          <div class="flex flex-wrap gap-3">
+                            <button onclick="uploadBulkParentContacts()" class="btn btn-primary">
+                              <i class="fas fa-cloud-upload-alt"></i>Upload Parent Contacts
+                            </button>
+                          </div>
+                          <div id="bulkParentUploadSummary" class="hidden p-4 rounded-lg border border-gray-200 bg-rose-50 text-sm text-gray-700"></div>
+                          <div id="bulkParentUploadErrorLinkWrap" class="hidden">
+                            <a id="bulkParentUploadErrorLink" href="#" target="_blank" class="text-sm text-rose-600 hover:text-rose-700 font-medium">
+                              <i class="fas fa-download mr-1"></i>Download Parent Error Report
+                            </a>
+                          </div>
+                        </div>
+                        <div class="p-6">
+                          <h4 class="text-sm font-semibold text-gray-700 mb-3">Imported Parent Contacts (Current Upload)</h4>
+                          <div class="w-full overflow-x-auto border border-gray-100 rounded-lg">
+                            <table class="w-full table-striped">
+                              <thead>
+                                <tr class="bg-gray-50">
+                                  <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Student</th>
+                                  <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">USN</th>
+                                  <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Parent Name</th>
+                                  <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Status</th>
+                                </tr>
+                              </thead>
+                              <tbody id="bulkParentUploadResultsBody" class="divide-y divide-gray-100">
+                                <tr><td colspan="4" class="px-4 py-8 text-center text-gray-400">No upload processed yet.</td></tr>
+                              </tbody>
+                            </table>
+                          </div>
+                        </div>
+                      </div>
                 </div>
 
                 <!-- Admin: Manage Users (Firebase) -->
@@ -1251,8 +1351,8 @@
                                 <i class="fas fa-users text-purple-600 mr-2"></i>
                                 <span>Manage Users (Firebase)</span>
                             </h3>
-                            <button onclick="loadUsersForAdmin()" class="px-4 py-2 bg-purple-600 text-white rounded-lg hover:bg-purple-700 transition text-sm">
-                                <i class="fas fa-sync mr-2"></i>Refresh
+                            <button onclick="loadUsersForAdmin()" class="btn btn-secondary">
+                                <i class="fas fa-sync"></i>Refresh
                             </button>
                         </div>
 
@@ -1269,12 +1369,34 @@
                                 </select>
                             </div>
                             <div class="grid grid-cols-1 md:grid-cols-4 gap-3">
+                              <input id="newUserRoll" type="text" placeholder="Roll Number (for students)" class="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-sm">
                                 <input id="newUserDept" type="text" placeholder="Department (optional)" class="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-sm">
                                 <input id="newUserSection" type="text" placeholder="Section (optional)" class="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-sm">
                                 <input id="newUserSem" type="number" placeholder="Semester" min="1" max="8" value="1" class="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none text-sm">
-                                <button onclick="addUserToFirebase()" class="px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition text-sm font-medium">
-                                    <i class="fas fa-plus mr-2"></i>Add User
+                                <button onclick="addUserToFirebase()" class="btn btn-success">
+                                    <i class="fas fa-plus"></i>Add User
                                 </button>
+                            </div>
+                            <div class="mt-4 p-4 border border-dashed border-purple-200 rounded-lg bg-white space-y-3">
+                              <div class="flex flex-wrap items-center gap-3">
+                                <input id="userExcelInput" type="file" accept=".csv,.xlsx" class="hidden" onchange="uploadUsersExcel()">
+                                <button onclick="document.getElementById('userExcelInput').click()" class="btn btn-info">
+                                  <i class="fas fa-file-excel"></i>Select Excel/CSV
+                                </button>
+                                    <button onclick="uploadUsersExcel()" class="btn btn-primary">
+                                  <i class="fas fa-cloud-upload-alt"></i>Upload Users
+                                </button>
+                                <button onclick="loadUsersForAdmin()" class="btn btn-primary">
+                                  <i class="fas fa-sync"></i>Refresh Table
+                                </button>
+                              </div>
+                              <p class="text-xs text-gray-500">File columns: Email, Name, Password, Role, Department, Section, Sem, Roll Number.</p>
+                              <div id="userUploadSummary" class="hidden p-3 rounded-lg border border-gray-200 bg-purple-50 text-sm text-gray-700"></div>
+                              <div id="userUploadErrorLinkWrap" class="hidden">
+                                <a id="userUploadErrorLink" href="#" target="_blank" class="text-sm text-purple-700 hover:text-purple-800 font-medium">
+                                  <i class="fas fa-download mr-1"></i>Download Upload Error Report
+                                </a>
+                              </div>
                             </div>
                         </div>
 
@@ -1315,15 +1437,15 @@
                                 <i class="fas fa-sitemap text-cyan-600 mr-2"></i>
                                 <span>Manage Department & Section</span>
                             </h3>
-                            <button onclick="loadAcademicStructure()" class="px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition text-sm">
-                                <i class="fas fa-sync mr-2"></i>Refresh
+                            <button onclick="loadAcademicStructure()" class="btn btn-info">
+                                <i class="fas fa-sync"></i>Refresh
                             </button>
                         </div>
                         <div class="p-6 border-b border-gray-100 grid grid-cols-1 md:grid-cols-3 gap-3">
                             <input id="newDeptName" type="text" placeholder="Department (e.g., CSE, AIML)" class="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
                             <input id="newSectionName" type="text" placeholder="Section (e.g., A, B, C)" class="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
-                            <button onclick="createAcademicUnit()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition text-sm font-medium">
-                                <i class="fas fa-plus mr-2"></i>Add Dept/Section
+                            <button onclick="createAcademicUnit()" class="btn btn-primary">
+                                <i class="fas fa-plus"></i>Add Dept/Section
                             </button>
                         </div>
                         <div class="p-6">
@@ -1358,8 +1480,8 @@
                             <h3 class="font-semibold text-gray-800">
                                 <i class="fas fa-user-graduate text-indigo-500 mr-2"></i>Manage Students
                             </h3>
-                            <button onclick="loadStudentsByScope()" class="px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition text-sm">
-                                <i class="fas fa-sync mr-2"></i>Refresh
+                            <button onclick="loadStudentsByScope()" class="btn btn-secondary">
+                                <i class="fas fa-sync"></i>Refresh
                             </button>
                         </div>
                         <div class="p-6 border-b border-gray-100 grid grid-cols-1 md:grid-cols-7 gap-3">
@@ -1369,8 +1491,8 @@
                             <input id="studentDept" type="text" placeholder="Dept" class="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
                             <input id="studentSection" type="text" placeholder="Section" class="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
                             <input id="studentSem" type="number" min="1" placeholder="Sem" class="px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
-                            <button onclick="createStudentManually()" class="px-4 py-2 bg-emerald-600 text-white rounded-lg hover:bg-emerald-700 transition text-sm font-medium">
-                                <i class="fas fa-plus mr-2"></i>Add Student
+                            <button onclick="createStudentManually()" class="btn btn-primary">
+                                <i class="fas fa-plus"></i>Add Student
                             </button>
                         </div>
                         <div class="p-6">
@@ -1391,6 +1513,158 @@
                                     </tbody>
                                 </table>
                             </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Send Parent Messages View -->
+                <div id="view-send-parent-messages" class="view-content hidden animate-fade-in">
+                    <div class="mb-4">
+                        <h2 class="text-2xl font-bold text-gray-800">
+                            <i class="fas fa-comment-dots text-blue-600 mr-3"></i>Send Parent Messages
+                        </h2>
+                        <p class="text-gray-600 text-sm mt-1">Search student, manage parent contacts, and send messages directly to parents</p>
+                    </div>
+
+                    <!-- Parent Messaging Workflow -->
+                    <div class="grid grid-cols-1 lg:grid-cols-3 gap-6">
+                        <!-- Student Search Panel -->
+                        <div class="lg:col-span-1 bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                            <h3 class="font-semibold text-gray-800 mb-4">
+                                <i class="fas fa-search text-blue-500 mr-2"></i>Find Student
+                            </h3>
+                            <div class="space-y-3">
+                                <input id="parentMessageSearchQuery" type="text" placeholder="Name, email, or roll number..." class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                                <button onclick="searchStudentsForParentMessage()" class="w-full px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium">
+                                    <i class="fas fa-search mr-2"></i>Search
+                                </button>
+                            </div>
+
+                            <!-- Search Results -->
+                            <div id="studentSearchResultsContainer" class="mt-4 space-y-2 max-h-96 overflow-y-auto">
+                                <p class="text-sm text-gray-400">Search for a student...</p>
+                            </div>
+
+                            <div class="mt-3 flex items-center justify-between gap-3 text-xs text-gray-500">
+                              <label class="inline-flex items-center gap-2 cursor-pointer select-none">
+                                <input id="parentBulkSelectAll" type="checkbox" class="rounded border-gray-300 text-blue-600 focus:ring-blue-500" onchange="toggleAllParentSearchSelection(this.checked)">
+                                <span>Select all results</span>
+                              </label>
+                              <span id="parentBulkSelectionCount">0 selected</span>
+                            </div>
+                        </div>
+
+                        <!-- Parent Contact & Message Panel -->
+                        <div class="lg:col-span-2 bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                            <div id="noStudentSelectedPanel" class="text-center text-gray-400 py-8">
+                                <i class="fas fa-inbox text-4xl mb-2"></i>
+                                <p>Select a student from search results to continue</p>
+                            </div>
+
+                            <div id="studentSelectedPanel" class="hidden space-y-6">
+                                <!-- Student Info -->
+                                <div>
+                                    <h3 class="font-semibold text-gray-800 mb-3">Student Information</h3>
+                                    <div class="bg-blue-50 p-4 rounded-lg border border-blue-100">
+                                        <p><span class="font-medium text-gray-700">Name:</span> <span id="selectedStudentName" class="text-gray-600">-</span></p>
+                                        <p><span class="font-medium text-gray-700">Email:</span> <span id="selectedStudentEmail" class="text-gray-600">-</span></p>
+                                        <p><span class="font-medium text-gray-700">Roll:</span> <span id="selectedStudentRoll" class="text-gray-600">-</span></p>
+                                        <p><span class="font-medium text-gray-700">Dept/Section:</span> <span id="selectedStudentDept" class="text-gray-600">-</span></p>
+                                    </div>
+                                </div>
+
+                                <!-- Parent Contact Info -->
+                                <div>
+                                    <div class="flex items-center justify-between mb-3">
+                                        <h3 class="font-semibold text-gray-800">Parent Contact Information</h3>
+                                        <button onclick="editParentContact()" class="text-sm px-3 py-1 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition">
+                                            <i class="fas fa-edit mr-1"></i>Edit
+                                        </button>
+                                    </div>
+                                    <div id="parentContactPanel" class="bg-gray-50 p-4 rounded-lg border border-gray-200">
+                                        <p class="text-sm text-gray-500 mb-3">Loading parent contact...</p>
+                                    </div>
+                                </div>
+
+                                <!-- Parent Contact Form (Edit Mode) -->
+                                <div id="parentContactFormPanel" class="hidden bg-yellow-50 p-4 rounded-lg border border-yellow-200">
+                                    <h4 class="font-semibold text-gray-800 mb-3">Update Parent Contact</h4>
+                                    <div class="space-y-3">
+                                        <input id="parentName" type="text" placeholder="Parent/Guardian Name *" class="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                                        <input id="parentPhone" type="tel" placeholder="Phone Number (with country code)" class="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                                        <input id="parentEmail" type="email" placeholder="Email Address" class="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                                        <input id="parentAlternate" type="tel" placeholder="Alternate Phone (optional)" class="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                                        <select id="parentRelationship" class="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                                            <option value="Father">Father</option>
+                                            <option value="Mother">Mother</option>
+                                            <option value="Guardian">Guardian</option>
+                                            <option value="Other">Other</option>
+                                        </select>
+                                        <div class="flex gap-2">
+                                            <button onclick="saveParentContact()" class="btn btn-success flex-1">
+                                              <i class="fas fa-save"></i>Save
+                                            </button>
+                                            <button onclick="cancelParentContactEdit()" class="btn btn-secondary flex-1">
+                                              Cancel
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+
+                                <!-- Send Message Section -->
+                                <div class="border-t border-gray-200 pt-4">
+                                    <h3 class="font-semibold text-gray-800 mb-3">Compose Message</h3>
+                                    <div class="space-y-3">
+                                        <select id="messageType" class="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                                            <option value="SMS">SMS Message</option>
+                                            <option value="EMAIL">Email Message</option>
+                                            <option value="BOTH">Both SMS & Email</option>
+                                        </select>
+                                        <input id="messageSubject" type="text" placeholder="Subject (for email)" class="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none">
+                                        <textarea id="messageBody" placeholder="Type your message here... (max 500 characters for SMS)" rows="4" maxlength="1000" class="w-full px-3 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none"></textarea>
+                                        <div class="flex gap-2">
+                                            <button id="sendParentMessageBtn" onclick="sendParentMessage()" class="flex-1 px-4 py-2 bg-green-600 text-white rounded-lg hover:bg-green-700 transition font-medium">
+                                                <i class="fas fa-paper-plane mr-2"></i>Send Message
+                                            </button>
+                                          <button id="sendSelectedParentMessagesBtn" onclick="sendSelectedParentMessages()" class="flex-1 px-4 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition font-medium">
+                                            <i class="fas fa-users mr-2"></i>Send to Selected
+                                          </button>
+                                            <button onclick="clearMessageForm()" class="px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition">
+                                                Clear
+                                            </button>
+                                        </div>
+                                    </div>
+                                </div>
+                            </div>
+                        </div>
+                    </div>
+
+                    <!-- Message History Section -->
+                    <div class="mt-6 bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+                        <div class="flex items-center justify-between mb-4">
+                            <h3 class="font-semibold text-gray-800">
+                                <i class="fas fa-history text-blue-500 mr-2"></i>Message History
+                            </h3>
+                            <button onclick="refreshMessageHistory()" class="px-3 py-1 bg-blue-100 text-blue-700 rounded-lg hover:bg-blue-200 transition text-sm">
+                                <i class="fas fa-sync mr-1"></i>Refresh
+                            </button>
+                        </div>
+                        <div class="w-full overflow-x-auto border border-gray-100 rounded-lg">
+                            <table class="w-full">
+                                <thead>
+                                    <tr class="bg-gray-50">
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Student</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Parent</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Type</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Message Preview</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Sent At</th>
+                                        <th class="px-4 py-3 text-left text-xs font-semibold text-gray-500 uppercase">Status</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="messageHistoryBody" class="divide-y divide-gray-100">
+                                    <tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">Loading message history...</td></tr>
+                                </tbody>
+                            </table>
                         </div>
                     </div>
                 </div>
@@ -1459,7 +1733,7 @@
                     <input id="editAcademicSection" type="text" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-cyan-500 outline-none">
                 </div>
                 <div class="flex space-x-2 pt-4">
-                    <button onclick="saveAcademicUnitEdit()" class="flex-1 px-4 py-2 bg-cyan-600 text-white rounded-lg hover:bg-cyan-700 transition font-medium">Save</button>
+                    <button onclick="saveAcademicUnitEdit()" class="btn btn-success flex-1">Save</button>
                     <button onclick="closeEditAcademicUnitModal()" class="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-medium">Cancel</button>
                 </div>
             </div>
@@ -1503,12 +1777,60 @@
                     <input id="editStudentSem" type="number" min="1" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-indigo-500 outline-none">
                 </div>
                 <div class="flex space-x-2 pt-4">
-                    <button onclick="saveStudentEdit()" class="flex-1 px-4 py-2 bg-indigo-600 text-white rounded-lg hover:bg-indigo-700 transition font-medium">Save</button>
+                    <button onclick="saveStudentEdit()" class="btn btn-success flex-1">Save</button>
                     <button onclick="closeEditStudentModal()" class="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-medium">Cancel</button>
                 </div>
             </div>
         </div>
     </div>
+
+      <!-- Edit User Modal -->
+      <div id="editUserModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4 overflow-y-auto">
+        <div class="bg-white rounded-xl max-w-lg w-full p-6 my-8 animate-slide-in">
+          <div class="flex items-center justify-between mb-4">
+            <h3 class="text-lg font-semibold text-gray-800">Edit User</h3>
+            <button onclick="closeEditUserModal()" class="text-gray-400 hover:text-gray-600">
+              <i class="fas fa-times text-xl"></i>
+            </button>
+          </div>
+          <div class="space-y-3">
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Email</label>
+              <input id="editUserEmail" type="email" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Name</label>
+              <input id="editUserName" type="text" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none">
+            </div>
+            <div>
+              <label class="block text-sm font-medium text-gray-700 mb-2">Password (optional)</label>
+              <input id="editUserPassword" type="password" placeholder="Leave blank to keep existing password" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none">
+            </div>
+            <div class="grid grid-cols-2 gap-3">
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Role</label>
+                <select id="editUserRole" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none">
+                  <option value="STUDENT">Student</option>
+                  <option value="ADMIN">Admin</option>
+                </select>
+              </div>
+              <div>
+                <label class="block text-sm font-medium text-gray-700 mb-2">Semester</label>
+                <input id="editUserSem" type="number" min="0" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none">
+              </div>
+            </div>
+            <div class="grid grid-cols-3 gap-3">
+              <input id="editUserDept" type="text" placeholder="Department" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none">
+              <input id="editUserSection" type="text" placeholder="Section" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none">
+              <input id="editUserRoll" type="text" placeholder="Roll No" class="w-full px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-purple-500 outline-none">
+            </div>
+            <div class="flex space-x-2 pt-4">
+              <button type="button" onclick="saveUserEdit()" class="btn btn-success flex-1">Save</button>
+              <button type="button" onclick="closeEditUserModal()" class="flex-1 px-4 py-2 bg-gray-200 text-gray-700 rounded-lg hover:bg-gray-300 transition font-medium">Cancel</button>
+            </div>
+          </div>
+        </div>
+      </div>
 
     <!-- Edit Timetable Modal -->
     <div id="editTimetableModal" class="hidden fixed inset-0 bg-black/50 z-40 flex items-center justify-center p-4">
@@ -1692,6 +2014,20 @@ function resolveApiBase() {
     return normalizeApiBase(window.API_BASE_URL);
   }
 
+  // For local demo, keep same origin (prevents stale localStorage pointing to :8000).
+  if (window.location.protocol === 'file:') {
+    return 'http://127.0.0.1:8000';
+  }
+
+  const host = (window.location.hostname || '').toLowerCase();
+  const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host === '::1';
+  const isNetlifyHost = host.endsWith('.netlify.app');
+  const isRenderHost = host.endsWith('.onrender.com');
+
+  if (isLocalHost && window.location.port) {
+    return window.location.origin;
+  }
+
   // Optional persisted override in browser local storage
   try {
     const savedBase = localStorage.getItem('API_BASE_URL');
@@ -1706,20 +2042,6 @@ function resolveApiBase() {
     // Ignore storage access errors (private mode/policy restrictions)
   }
 
-  // For local demo, backend runs on 8000.
-  if (window.location.protocol === 'file:') {
-    return 'http://127.0.0.1:8000';
-  }
-
-  const host = (window.location.hostname || '').toLowerCase();
-  const isLocalHost = host === 'localhost' || host === '127.0.0.1' || host === '::1';
-  const isNetlifyHost = host.endsWith('.netlify.app');
-  const isRenderHost = host.endsWith('.onrender.com');
-
-  if (isLocalHost && window.location.port !== '8000') {
-    return 'http://127.0.0.1:8000';
-  }
-
   // If frontend is hosted on Netlify, default backend to same app slug on Render.
   // Example: campus-helpdesk.netlify.app -> campus-helpdesk.onrender.com
   if (isNetlifyHost) {
@@ -1732,11 +2054,11 @@ function resolveApiBase() {
     return window.location.origin;
   }
 
-  if (window.location.port !== '8000') {
-    return `${window.location.protocol}//${host || '127.0.0.1'}:8000`;
+  if (!window.location.port || window.location.port === '8000') {
+    return window.location.origin;
   }
 
-  return window.location.origin;
+  return `${window.location.protocol}//${host || '127.0.0.1'}:${window.location.port}`;
 }
 
 const API_BASE = resolveApiBase();
@@ -1799,6 +2121,35 @@ function getAdminEmailOrThrow() {
     throw new Error('Admin identity missing. Please sign out and sign in again.');
   }
   return adminEmail;
+}
+
+function normalizeParentSearchQuery(rawValue) {
+  const raw = String(rawValue || '').trim();
+  if (!raw) return '';
+
+  const emailMatch = raw.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+  if (emailMatch) return emailMatch[0].toLowerCase();
+
+  try {
+    const parsedUrl = new URL(raw, window.location.origin);
+    const candidates = [
+      parsedUrl.searchParams.get('email'),
+      parsedUrl.searchParams.get('student_email'),
+      parsedUrl.searchParams.get('user'),
+      parsedUrl.searchParams.get('query'),
+      parsedUrl.pathname.split('/').filter(Boolean).pop(),
+    ].filter(Boolean);
+
+    for (const candidate of candidates) {
+      const candidateMatch = String(candidate).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+      if (candidateMatch) return candidateMatch[0].toLowerCase();
+      if (candidate) return String(candidate).trim();
+    }
+  } catch (error) {
+    // Ignore invalid URL input and fall back to raw text.
+  }
+
+  return raw;
 }
 
 function stopStudentRealtimeUpdates() {
@@ -2132,10 +2483,11 @@ function switchView(viewName) {
     'manage-announcements': { title: '📢 Manage Announcements', subtitle: 'Create and manage college announcements' },
     'manage-attendance': { title: '📊 Manage Attendance', subtitle: 'Track student attendance' },
     'manage-resources': { title: '📁 Manage Resources', subtitle: 'Upload and manage course materials' },
-    'manage-bulk-students': { title: '📤 Bulk Student Upload', subtitle: 'Upload multiple students at once' },
+    'manage-bulk-students': { title: '📤 Bulk Uploads', subtitle: 'Upload students and parent contacts in bulk' },
     'manage-users': { title: '👥 Manage Users', subtitle: 'Create and manage user accounts' },
     'manage-academic-structure': { title: '🏢 Manage Departments', subtitle: 'Manage departments, sections, and semesters' },
-    'manage-students': { title: '👨‍🎓 Manage Students', subtitle: 'View and manage student records' }
+    'manage-students': { title: '👨‍🎓 Manage Students', subtitle: 'View and manage student records' },
+    'send-parent-messages': { title: '💬 Send Parent Messages', subtitle: 'Search students and message parents' }
   };
   
   const titleInfo = titles[viewName] || { title: viewName, subtitle: '' };
@@ -2213,6 +2565,7 @@ async function loadViewData(viewName) {
         break;
       case 'manage-bulk-students':
         await loadBulkStudentsPanel();
+        loadBulkParentPanel();
         break;
       case 'manage-users':
         await loadAllUsers();
@@ -2222,6 +2575,9 @@ async function loadViewData(viewName) {
         break;
       case 'manage-students':
         await loadAllStudents();
+        break;
+      case 'send-parent-messages':
+        await loadParentMessagingData();
         break;
     }
 
@@ -2353,12 +2709,26 @@ async function loadDashboard(email) {
     const todayScheduleEl = document.getElementById('todayScheduleContent');
     if (todayScheduleEl && data.timetable) {
       const today = new Date().toLocaleDateString('en-US', { weekday: 'long' });
-      const todayClasses = Array.isArray(data.timetable) 
+      const todayClasses = Array.isArray(data.timetable)
         ? data.timetable.filter(t => t.day_of_week && t.day_of_week.toLowerCase() === today.toLowerCase())
         : [];
+
+      // Remove duplicates that can occur in merged dashboard payloads.
+      const seenKeys = new Set();
+      const uniqueTodayClasses = todayClasses.filter(t => {
+        const key = [
+          (t.day_of_week || '').toLowerCase(),
+          (t.period_slots || '').toLowerCase(),
+          (t.subject_name || '').toLowerCase(),
+          (t.room_number || '').toLowerCase()
+        ].join('|');
+        if (seenKeys.has(key)) return false;
+        seenKeys.add(key);
+        return true;
+      });
       
-      if (todayClasses.length > 0) {
-        todayScheduleEl.innerHTML = todayClasses.map(t => `
+      if (uniqueTodayClasses.length > 0) {
+        todayScheduleEl.innerHTML = uniqueTodayClasses.map(t => `
           <div class="p-4 bg-gradient-to-r from-blue-50 to-blue-100 border border-blue-200 rounded-lg mb-3">
             <div class="font-semibold text-blue-900">${t.subject_name || 'Class'}</div>
             <div class="text-sm text-blue-700 mt-1">
@@ -3232,8 +3602,11 @@ async function loadAllAttendance() {
           <td class="px-4 py-3 text-sm font-medium">${total}</td>
           <td class="px-4 py-3 text-sm"><span class="px-2 py-1 rounded text-xs font-bold ${percentage >= 75 ? 'bg-green-100 text-green-700' : percentage >= 60 ? 'bg-orange-100 text-orange-700' : 'bg-red-100 text-red-700'}">${percentage}%</span></td>
           <td class="px-4 py-3 text-sm">
-            <button onclick="if(confirm('Delete this record?')) deleteAttendanceRecord(${rec.id})" class="px-3 py-1 bg-red-500 hover:bg-red-600 text-white rounded text-xs font-bold transition">
-              <i class="fas fa-trash mr-1"></i>Delete
+            <button onclick="openEditAttendanceModal(${JSON.stringify(rec.student_email || rec.email || '')}, ${JSON.stringify(rec.subject_name || rec.subject || '')}, ${attended}, ${total})" class="btn btn-warning btn-sm mr-2">
+              <i class="fas fa-edit"></i>Edit
+            </button>
+            <button onclick="if(confirm('Delete this record?')) deleteAttendanceRecord(${JSON.stringify(rec.student_email || rec.email || '')}, ${JSON.stringify(rec.subject_name || rec.subject || '')})" class="btn btn-danger btn-sm">
+              <i class="fas fa-trash"></i>Delete
             </button>
           </td>
         </tr>
@@ -3257,6 +3630,18 @@ async function loadBulkStudentsPanel() {
   document.getElementById('bulkUploadSummary').classList.add('hidden');
   document.getElementById('bulkUploadErrorLinkWrap').classList.add('hidden');
   document.getElementById('bulkUploadCredentialsBody').innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-gray-400">No upload processed yet.</td></tr>';
+}
+
+async function loadBulkParentPanel() {
+  const summaryEl = document.getElementById('bulkParentUploadSummary');
+  const errorLinkWrap = document.getElementById('bulkParentUploadErrorLinkWrap');
+  const resultsBody = document.getElementById('bulkParentUploadResultsBody');
+
+  if (summaryEl) summaryEl.classList.add('hidden');
+  if (errorLinkWrap) errorLinkWrap.classList.add('hidden');
+  if (resultsBody) {
+    resultsBody.innerHTML = '<tr><td colspan="4" class="px-4 py-8 text-center text-gray-400">No upload processed yet.</td></tr>';
+  }
 }
 
 async function loadAllUsers() {
@@ -3353,8 +3738,11 @@ async function loadAcademicStructure() {
         <td class="px-4 py-3 text-sm text-gray-700 font-medium">${s.dept}</td>
         <td class="px-4 py-3 text-sm text-gray-700">${s.section}</td>
         <td class="px-4 py-3 text-sm">
-          <button onclick="if(confirm('Delete ${s.dept}/${s.section}?')) deleteAcademicUnit('${s.dept}','${s.section}')" class="px-3 py-1 bg-red-500 hover:bg-red-600 text-white rounded text-xs font-bold">
-            <i class="fas fa-trash mr-1"></i>Delete
+          <button onclick="openEditAcademicUnitModal('${s.dept}','${s.section}')" class="btn btn-warning btn-sm mr-2">
+            <i class="fas fa-edit"></i>Edit
+          </button>
+          <button onclick="if(confirm('Delete ${s.dept}/${s.section}?')) deleteAcademicUnit('${s.dept}','${s.section}')" class="btn btn-danger btn-sm">
+            <i class="fas fa-trash"></i>Delete
           </button>
         </td>
       </tr>
@@ -3366,6 +3754,479 @@ async function loadAcademicStructure() {
     const tbody = document.getElementById('academicStructureBody');
     if (tbody) tbody.innerHTML = '<tr><td colspan="3" class="px-4 py-8 text-center text-red-400">Failed to load structure</td></tr>';
     showToast('Failed to load academic structure', 'error');
+  }
+}
+
+async function loadParentMessagingData() {
+  try {
+    const queryInput = document.getElementById('parentMessageSearchQuery');
+    const resultsContainer = document.getElementById('studentSearchResultsContainer');
+    const noStudentPanel = document.getElementById('noStudentSelectedPanel');
+    const selectedPanel = document.getElementById('studentSelectedPanel');
+
+    if (queryInput) queryInput.value = '';
+    if (resultsContainer) {
+      resultsContainer.innerHTML = '<p class="text-sm text-gray-400">Search for a student...</p>';
+    }
+    if (noStudentPanel) noStudentPanel.classList.remove('hidden');
+    if (selectedPanel) selectedPanel.classList.add('hidden');
+    const selectAll = document.getElementById('parentBulkSelectAll');
+    if (selectAll) selectAll.checked = false;
+
+    window.selectedParentStudent = null;
+    window.selectedParentStudentEmails = [];
+    updateParentBulkSelectionUI();
+    await refreshMessageHistory();
+  } catch (error) {
+    console.error('❌ Error loading parent messaging:', error);
+    showToast('Failed to load parent messaging panel', 'error');
+  }
+}
+
+async function searchStudentsForParentMessage() {
+  try {
+    const adminEmail = getCurrentUserEmail();
+    if (!adminEmail) {
+      showToast('Admin session expired. Please log in again.', 'error');
+      return;
+    }
+
+    const rawQuery = document.getElementById('parentMessageSearchQuery')?.value || '';
+    const query = normalizeParentSearchQuery(rawQuery);
+    const resultsContainer = document.getElementById('studentSearchResultsContainer');
+    if (!resultsContainer) return;
+
+    if (!query) {
+      resultsContainer.innerHTML = '<p class="text-sm text-gray-400">Please enter a student name, email, roll number, or paste a URL containing an email.</p>';
+      return;
+    }
+
+    resultsContainer.innerHTML = '<p class="text-sm text-gray-400"><i class="fas fa-spinner fa-spin mr-2"></i>Searching...</p>';
+
+    const response = await fetch(`${API_BASE}/admin/students/search?query=${encodeURIComponent(query)}&admin_email=${encodeURIComponent(adminEmail)}`);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.detail || 'Search failed');
+    }
+
+    const students = Array.isArray(data) ? data : [];
+    if (students.length === 0) {
+      resultsContainer.innerHTML = '<p class="text-sm text-gray-400">No students found.</p>';
+      const selectAll = document.getElementById('parentBulkSelectAll');
+      if (selectAll) selectAll.checked = false;
+      window.selectedParentStudentEmails = [];
+      updateParentBulkSelectionUI();
+      return;
+    }
+
+    const resultHtml = students.map(student => {
+      const normalizedEmail = (student.email || '').trim().toLowerCase();
+      const safeStudentJson = JSON.stringify(student).replace(/'/g, "&apos;");
+      return `
+        <div class="w-full p-3 bg-blue-50 border border-blue-200 rounded-lg hover:bg-blue-100 transition flex items-start gap-3" data-parent-email="${normalizedEmail}">
+          <input type="checkbox" class="mt-1 rounded border-gray-300 text-blue-600 focus:ring-blue-500" onchange="toggleParentStudentSelection('${normalizedEmail}', this.checked)">
+          <button type="button" onclick='selectStudentForMessaging(${safeStudentJson})' class="flex-1 text-left">
+            <div class="font-semibold text-gray-800 text-sm">${student.name || '-'}</div>
+            <div class="text-xs text-gray-600">${student.email || '-'}</div>
+            <div class="text-xs text-gray-600">${student.roll_number || '-'} | ${student.dept || '-'}-${student.section || '-'}</div>
+          </button>
+        </div>
+      `;
+    }).join('');
+
+    resultsContainer.innerHTML = resultHtml;
+    window.selectedParentStudentEmails = [];
+    updateParentBulkSelectionUI();
+  } catch (error) {
+    console.error('❌ Search error:', error);
+    const resultsContainer = document.getElementById('studentSearchResultsContainer');
+    if (resultsContainer) resultsContainer.innerHTML = `<p class="text-sm text-red-500">${error.message}</p>`;
+    showToast('Search failed: ' + error.message, 'error');
+  }
+}
+
+function selectStudentForMessaging(student) {
+  try {
+    const noStudentPanel = document.getElementById('noStudentSelectedPanel');
+    const selectedPanel = document.getElementById('studentSelectedPanel');
+
+    window.selectedParentStudent = student;
+
+    const nameEl = document.getElementById('selectedStudentName');
+    const emailEl = document.getElementById('selectedStudentEmail');
+    const rollEl = document.getElementById('selectedStudentRoll');
+    const deptEl = document.getElementById('selectedStudentDept');
+
+    if (nameEl) nameEl.textContent = student.name || '-';
+    if (emailEl) emailEl.textContent = student.email || '-';
+    if (rollEl) rollEl.textContent = student.roll_number || '-';
+    if (deptEl) deptEl.textContent = `${student.dept || '-'}-${student.section || '-'}, Sem ${student.sem || '-'}`;
+
+    if (noStudentPanel) noStudentPanel.classList.add('hidden');
+    if (selectedPanel) selectedPanel.classList.remove('hidden');
+
+    loadParentContactInfo(student.email);
+    updateParentBulkSelectionUI();
+  } catch (error) {
+    console.error('❌ Select student error:', error);
+    showToast('Could not select student', 'error');
+  }
+}
+
+function getSelectedParentStudentEmails() {
+  const raw = Array.isArray(window.selectedParentStudentEmails) ? window.selectedParentStudentEmails : [];
+  return [...new Set(raw.filter(Boolean))];
+}
+
+function toggleParentStudentSelection(studentEmail, isSelected) {
+  const normalizedEmail = (studentEmail || '').trim().toLowerCase();
+  if (!normalizedEmail) return;
+
+  const current = new Set(getSelectedParentStudentEmails());
+  if (isSelected) {
+    current.add(normalizedEmail);
+  } else {
+    current.delete(normalizedEmail);
+  }
+
+  window.selectedParentStudentEmails = [...current];
+  updateParentBulkSelectionUI();
+}
+
+function toggleAllParentSearchSelection(isSelected) {
+  const checkboxes = document.querySelectorAll('#studentSearchResultsContainer input[type="checkbox"]');
+  checkboxes.forEach(checkbox => {
+    checkbox.checked = isSelected;
+  });
+
+  if (!isSelected) {
+    window.selectedParentStudentEmails = [];
+    updateParentBulkSelectionUI();
+    return;
+  }
+
+  const selectedEmails = Array.from(document.querySelectorAll('#studentSearchResultsContainer [data-parent-email]'))
+    .map(node => node.getAttribute('data-parent-email') || '')
+    .map(value => value.trim().toLowerCase())
+    .filter(Boolean);
+
+  window.selectedParentStudentEmails = [...new Set(selectedEmails)];
+  updateParentBulkSelectionUI();
+}
+
+function updateParentBulkSelectionUI() {
+  const count = getSelectedParentStudentEmails().length;
+  const countEl = document.getElementById('parentBulkSelectionCount');
+  const selectAllEl = document.getElementById('parentBulkSelectAll');
+  const bulkBtn = document.getElementById('sendSelectedParentMessagesBtn');
+
+  if (countEl) countEl.textContent = `${count} selected`;
+  if (bulkBtn) bulkBtn.disabled = count === 0;
+  if (bulkBtn) bulkBtn.classList.toggle('opacity-60', count === 0);
+  if (bulkBtn) bulkBtn.classList.toggle('cursor-not-allowed', count === 0);
+  if (selectAllEl) {
+    const checkboxes = document.querySelectorAll('#studentSearchResultsContainer input[type="checkbox"]');
+    selectAllEl.checked = checkboxes.length > 0 && [...checkboxes].every(checkbox => checkbox.checked);
+  }
+}
+
+async function loadParentContactInfo(studentEmail) {
+  try {
+    const adminEmail = getCurrentUserEmail();
+    const panel = document.getElementById('parentContactPanel');
+    if (!panel) return;
+
+    if (!adminEmail) {
+      panel.innerHTML = '<p class="text-sm text-red-500">Admin session expired. Please log in again.</p>';
+      return;
+    }
+
+    panel.innerHTML = '<p class="text-sm text-gray-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading...</p>';
+
+    const response = await fetch(`${API_BASE}/admin/parents/${encodeURIComponent(studentEmail)}?admin_email=${encodeURIComponent(adminEmail)}`);
+    const data = await response.json().catch(() => ({}));
+
+    if (response.status === 404) {
+      panel.innerHTML = `
+        <div class="text-center py-4">
+          <p class="text-sm text-gray-600 mb-3">No parent contact on file</p>
+          <button onclick="editParentContact()" class="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm font-medium">
+            <i class="fas fa-plus mr-1"></i>Add Parent Contact
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error(data.detail || 'Failed to load parent contact');
+    }
+
+    panel.innerHTML = `
+      <div class="space-y-2">
+        <p><span class="font-medium text-gray-700">Parent Name:</span> <span class="text-gray-600">${data.parent_name || '-'}</span></p>
+        <p><span class="font-medium text-gray-700">Relationship:</span> <span class="text-gray-600">${data.relationship || '-'}</span></p>
+        ${data.parent_phone ? `<p><span class="font-medium text-gray-700">Phone:</span> <span class="text-gray-600">${data.parent_phone}</span></p>` : ''}
+        ${data.parent_email ? `<p><span class="font-medium text-gray-700">Email:</span> <span class="text-gray-600">${data.parent_email}</span></p>` : ''}
+        ${data.alternate_phone ? `<p><span class="font-medium text-gray-700">Alternate Phone:</span> <span class="text-gray-600">${data.alternate_phone}</span></p>` : ''}
+      </div>
+    `;
+  } catch (error) {
+    console.error('❌ Parent contact load error:', error);
+    const panel = document.getElementById('parentContactPanel');
+    if (panel) panel.innerHTML = `<p class="text-sm text-red-500">${error.message}</p>`;
+  }
+}
+
+function editParentContact() {
+  const student = window.selectedParentStudent;
+  if (!student) {
+    showToast('Please select a student first', 'error');
+    return;
+  }
+
+  document.getElementById('parentName').value = '';
+  document.getElementById('parentPhone').value = '';
+  document.getElementById('parentEmail').value = '';
+  document.getElementById('parentAlternate').value = '';
+  document.getElementById('parentRelationship').value = 'Father';
+  document.getElementById('parentContactFormPanel').classList.remove('hidden');
+}
+
+function cancelParentContactEdit() {
+  document.getElementById('parentContactFormPanel').classList.add('hidden');
+}
+
+async function saveParentContact() {
+  try {
+    const student = window.selectedParentStudent;
+    if (!student) {
+      showToast('Please select a student first', 'error');
+      return;
+    }
+
+    const adminEmail = getCurrentUserEmail();
+    if (!adminEmail) {
+      showToast('Admin session expired. Please log in again.', 'error');
+      return;
+    }
+
+    const payload = {
+      student_email: student.email,
+      parent_name: document.getElementById('parentName').value.trim(),
+      parent_phone: document.getElementById('parentPhone').value.trim() || null,
+      parent_email: document.getElementById('parentEmail').value.trim() || null,
+      alternate_phone: document.getElementById('parentAlternate').value.trim() || null,
+      relationship: document.getElementById('parentRelationship').value
+    };
+
+    if (!payload.parent_name) {
+      showToast('Parent name is required', 'error');
+      return;
+    }
+    if (!payload.parent_phone && !payload.parent_email) {
+      showToast('Add at least one contact method', 'error');
+      return;
+    }
+
+    const response = await fetch(`${API_BASE}/admin/parents/${encodeURIComponent(student.email)}?admin_email=${encodeURIComponent(adminEmail)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.detail || 'Failed to save parent contact');
+    }
+
+    document.getElementById('parentContactFormPanel').classList.add('hidden');
+    await loadParentContactInfo(student.email);
+    showToast(`✓ Parent contact ${data.action || 'saved'}`, 'success');
+  } catch (error) {
+    console.error('❌ Save parent contact error:', error);
+    showToast(`Error: ${error.message}`, 'error');
+  }
+}
+
+async function sendParentMessage() {
+  const sendBtn = document.getElementById('sendParentMessageBtn');
+  try {
+    const student = window.selectedParentStudent;
+    if (!student) {
+      showToast('Please select a student first', 'error');
+      return;
+    }
+
+    const adminEmail = getCurrentUserEmail();
+    if (!adminEmail) {
+      showToast('Admin session expired. Please log in again.', 'error');
+      return;
+    }
+
+    const messageBody = document.getElementById('messageBody').value.trim();
+    const messageType = document.getElementById('messageType').value;
+    const subject = document.getElementById('messageSubject').value.trim();
+
+    if (!messageBody) {
+      showToast('Message body cannot be empty', 'error');
+      return;
+    }
+
+    if (sendBtn) {
+      sendBtn.disabled = true;
+      sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Sending...';
+    }
+
+    const response = await fetch(`${API_BASE}/admin/send-parent-message?admin_email=${encodeURIComponent(adminEmail)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        student_email: student.email,
+        message_type: messageType,
+        subject: subject || null,
+        message_body: messageBody,
+        template_used: null
+      })
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.detail || 'Failed to send message');
+    }
+
+    clearMessageForm();
+    await refreshMessageHistory();
+    showToast(`✓ Message sent to ${data.parent_name || student.name}`, 'success');
+  } catch (error) {
+    console.error('❌ Send parent message error:', error);
+    showToast(`Error: ${error.message}`, 'error');
+  } finally {
+    if (sendBtn) {
+      sendBtn.disabled = false;
+      sendBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Send Message';
+    }
+  }
+}
+
+async function sendSelectedParentMessages() {
+  const sendBtn = document.getElementById('sendSelectedParentMessagesBtn');
+  try {
+    const selectedEmails = getSelectedParentStudentEmails();
+    if (selectedEmails.length === 0) {
+      showToast('Select at least one student from the search results', 'error');
+      return;
+    }
+
+    const adminEmail = getCurrentUserEmail();
+    if (!adminEmail) {
+      showToast('Admin session expired. Please log in again.', 'error');
+      return;
+    }
+
+    const messageBody = document.getElementById('messageBody').value.trim();
+    const messageType = document.getElementById('messageType').value;
+    const subject = document.getElementById('messageSubject').value.trim();
+
+    if (!messageBody) {
+      showToast('Message body cannot be empty', 'error');
+      return;
+    }
+
+    if (sendBtn) {
+      sendBtn.disabled = true;
+      sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Sending...';
+    }
+
+    const response = await fetch(`${API_BASE}/admin/send-parent-messages/bulk?admin_email=${encodeURIComponent(adminEmail)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        student_emails: selectedEmails,
+        message_type: messageType,
+        subject: subject || null,
+        message_body: messageBody,
+        template_used: null
+      })
+    });
+
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.detail || 'Failed to send messages');
+    }
+
+    clearMessageForm();
+    window.selectedParentStudentEmails = [];
+    const checkboxes = document.querySelectorAll('#studentSearchResultsContainer input[type="checkbox"]');
+    checkboxes.forEach(checkbox => { checkbox.checked = false; });
+    updateParentBulkSelectionUI();
+    await refreshMessageHistory();
+    showToast(`✓ Sent messages to ${data.sent || 0} parent(s)`, 'success');
+  } catch (error) {
+    console.error('❌ Bulk send parent message error:', error);
+    showToast(`Error: ${error.message}`, 'error');
+  } finally {
+    if (sendBtn) {
+      sendBtn.disabled = false;
+      sendBtn.innerHTML = '<i class="fas fa-users mr-2"></i>Send to Selected';
+    }
+  }
+}
+
+function clearMessageForm() {
+  const type = document.getElementById('messageType');
+  const subject = document.getElementById('messageSubject');
+  const body = document.getElementById('messageBody');
+  if (type) type.value = 'SMS';
+  if (subject) subject.value = '';
+  if (body) body.value = '';
+  const selectAll = document.getElementById('parentBulkSelectAll');
+  if (selectAll) selectAll.checked = false;
+}
+
+async function refreshMessageHistory() {
+  try {
+    const adminEmail = getCurrentUserEmail();
+    const tbody = document.getElementById('messageHistoryBody');
+    if (!tbody) return;
+
+    if (!adminEmail) {
+      tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-red-400">Admin session expired. Please log in again.</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-gray-500">Loading message history...</td></tr>';
+
+    const response = await fetch(`${API_BASE}/admin/parent-messages?admin_email=${encodeURIComponent(adminEmail)}&limit=50`);
+    const data = await response.json().catch(() => ({}));
+    if (!response.ok) {
+      throw new Error(data.detail || 'Failed to load message history');
+    }
+
+    const messages = Array.isArray(data.messages) ? data.messages : [];
+    if (messages.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">No messages sent yet</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = messages.map(msg => `
+      <tr class="border-t border-gray-100 hover:bg-gray-50 transition">
+        <td class="px-4 py-3 text-sm text-gray-700">${msg.student_name || '-'}</td>
+        <td class="px-4 py-3 text-sm text-gray-700">${msg.parent_name || '-'}</td>
+        <td class="px-4 py-3 text-sm text-gray-600">${msg.message_type || '-'}</td>
+        <td class="px-4 py-3 text-sm text-gray-600 max-w-xs truncate">${msg.message_preview || (msg.message_body || '').slice(0, 80)}</td>
+        <td class="px-4 py-3 text-sm text-gray-600">${msg.sent_at ? new Date(msg.sent_at).toLocaleString() : '-'}</td>
+        <td class="px-4 py-3 text-sm">
+          <span class="px-2 py-1 rounded text-xs font-semibold ${msg.status === 'SENT' ? 'bg-green-100 text-green-700' : msg.status === 'PARTIAL' ? 'bg-yellow-100 text-yellow-700' : 'bg-red-100 text-red-700'}">
+            ${msg.status || '-'}
+          </span>
+        </td>
+      </tr>
+    `).join('');
+  } catch (error) {
+    console.error('❌ Refresh history error:', error);
+    const tbody = document.getElementById('messageHistoryBody');
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-red-400">${error.message}</td></tr>`;
   }
 }
 
@@ -3415,8 +4276,11 @@ async function loadAllStudents() {
         <td class="px-4 py-3 text-sm text-gray-700">${student.section || '-'}</td>
         <td class="px-4 py-3 text-sm text-gray-700">Sem ${student.sem || student.semester || '-'}</td>
         <td class="px-4 py-3 text-sm">
-          <button onclick="if(confirm('Delete this student?')) deleteStudent(${student.id})" class="px-3 py-1 bg-red-500 hover:bg-red-600 text-white rounded text-xs font-bold transition">
-            <i class="fas fa-trash mr-1"></i>Delete
+          <button onclick="openEditStudentModal(${JSON.stringify(student.email)}, ${JSON.stringify(student.name)}, ${JSON.stringify(student.roll_number || '')}, ${JSON.stringify(student.dept || '')}, ${JSON.stringify(student.section || '')}, ${student.sem || student.semester || 1})" class="btn btn-warning btn-sm mr-2">
+            <i class="fas fa-edit"></i>Edit
+          </button>
+          <button onclick="if(confirm('Delete this student?')) deleteStudent(${JSON.stringify(student.email)})" class="btn btn-danger btn-sm">
+            <i class="fas fa-trash"></i>Delete
           </button>
         </td>
       </tr>
@@ -3439,6 +4303,11 @@ async function loadStudentsByScope() {
 // Create a new student manually
 async function createStudentManually() {
   try {
+    if (!currentUser?.email) {
+      showToast('Not logged in', 'error');
+      return;
+    }
+
     const name = document.getElementById('studentName')?.value?.trim();
     const email = document.getElementById('studentEmail')?.value?.trim();
     const roll = document.getElementById('studentRoll')?.value?.trim();
@@ -3456,7 +4325,7 @@ async function createStudentManually() {
       return;
     }
 
-    const response = await fetch(`${API_BASE}/admin/students`, {
+    const response = await fetch(`${API_BASE}/admin/students?admin_email=${encodeURIComponent(currentUser.email)}`, {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json'
@@ -3527,43 +4396,203 @@ async function deleteAnnouncement(id) {
   }
 }
 
-async function deleteAttendanceRecord(id) {
+async function deleteAttendanceRecord(studentEmail, subjectName) {
   try {
-    const response = await fetch(`${API_BASE}/admin/attendance/${id}?admin_email=${encodeURIComponent(currentUser.email)}`, { method: 'DELETE' });
+    if (!currentUser?.email) {
+      showToast('Not logged in', 'error');
+      return;
+    }
+    if (!studentEmail || !subjectName) {
+      showToast('Missing student or subject for deletion', 'error');
+      return;
+    }
+    const response = await fetch(`${API_BASE}/admin/attendance/${encodeURIComponent(studentEmail)}/${encodeURIComponent(subjectName)}?admin_email=${encodeURIComponent(currentUser.email)}`, { method: 'DELETE' });
     if (response.ok || response.status === 204) {
       showToast('✅ Attendance record deleted', 'success');
       await loadAllAttendance();
     } else if (response.status === 404) {
       showToast('Record not found or already deleted', 'warning');
       await loadAllAttendance();
+    } else {
+      const text = await response.text().catch(() => '');
+      throw new Error(text || `Delete failed (${response.status})`);
     }
   } catch (error) {
-    console.error('Error deleting:', error);
-    showToast('Deletion feature not available', 'info');
+    console.error('Error deleting attendance record:', error);
+    showToast(error.message || 'Deletion failed', 'error');
   }
 }
 
-async function deleteUser(id) {
+// Delete student by email (encoded) - uses backend endpoint expecting student_email path param
+async function deleteStudent(email) {
   try {
-    showToast('User management not yet implemented', 'info');
-  } catch (error) {
-    showToast('Failed to delete user', 'error');
-  }
-}
-
-async function deleteStudent(id) {
-  try {
-    const response = await fetch(`${API_BASE}/admin/students/${id}?admin_email=${encodeURIComponent(currentUser.email)}`, { method: 'DELETE' });
+    if (!currentUser?.email) {
+      showToast('Not logged in', 'error');
+      return;
+    }
+    if (!email) {
+      showToast('Student identifier missing', 'error');
+      return;
+    }
+    const response = await fetch(`${API_BASE}/admin/students/${encodeURIComponent(email)}?admin_email=${encodeURIComponent(currentUser.email)}`, { method: 'DELETE' });
     if (response.ok || response.status === 204) {
       showToast('✅ Student deleted', 'success');
       await loadAllStudents();
     } else if (response.status === 404) {
       showToast('Student not found or already deleted', 'warning');
       await loadAllStudents();
+    } else {
+      const text = await response.text().catch(() => '');
+      throw new Error(text || `Delete failed (${response.status})`);
     }
   } catch (error) {
-    console.error('Error deleting:', error);
-    showToast('Deletion feature not available', 'info');
+    console.error('Error deleting student:', error);
+    showToast(error.message || 'Deletion failed', 'error');
+  }
+}
+
+// ============== EDIT STUDENT ==============
+let currentEditingStudent = { email: '' };
+
+function openEditStudentModal(email, name, roll, dept, section, sem) {
+  currentEditingStudent = { email };
+  document.getElementById('editStudentName').value = name || '';
+  document.getElementById('editStudentEmail').value = email || '';
+  document.getElementById('editStudentRoll').value = roll || '';
+  document.getElementById('editStudentDept').value = dept || '';
+  document.getElementById('editStudentSection').value = section || '';
+  document.getElementById('editStudentSem').value = sem || 1;
+  document.getElementById('editStudentModal')?.classList.remove('hidden');
+}
+
+function closeEditStudentModal() {
+  document.getElementById('editStudentModal')?.classList.add('hidden');
+  currentEditingStudent = { email: '' };
+}
+
+async function saveStudentEdit() {
+  try {
+    const payload = {
+      name: (document.getElementById('editStudentName')?.value || '').trim(),
+      email: (document.getElementById('editStudentEmail')?.value || '').trim().toLowerCase(),
+      roll_number: (document.getElementById('editStudentRoll')?.value || '').trim().toUpperCase(),
+      dept: (document.getElementById('editStudentDept')?.value || '').trim(),
+      section: (document.getElementById('editStudentSection')?.value || '').trim(),
+      sem: parseInt(document.getElementById('editStudentSem')?.value || '1', 10)
+    };
+
+    if (!payload.name || !payload.email || !payload.roll_number || !payload.dept || !payload.section || Number.isNaN(payload.sem)) {
+      showToast('Fill all fields correctly', 'error');
+      return;
+    }
+
+    const response = await fetch(`${API_BASE}/admin/students/${encodeURIComponent(currentEditingStudent.email)}?admin_email=${encodeURIComponent(currentUser.email)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || result.message || 'Failed to update');
+
+    showToast('✅ Student updated', 'success');
+    closeEditStudentModal();
+    await loadStudentsByScope();
+  } catch (error) {
+    console.error('Failed saving student edit:', error);
+    showToast(error.message || 'Failed to update student', 'error');
+  }
+}
+
+// ============== EDIT ACADEMIC UNIT ==============
+let currentEditingAcademicUnit = { dept: '', section: '' };
+
+function openEditAcademicUnitModal(dept, section) {
+  currentEditingAcademicUnit = { dept, section };
+  document.getElementById('editAcademicDept').value = dept || '';
+  document.getElementById('editAcademicSection').value = section || '';
+  document.getElementById('editAcademicUnitModal')?.classList.remove('hidden');
+}
+
+function closeEditAcademicUnitModal() {
+  document.getElementById('editAcademicUnitModal')?.classList.add('hidden');
+  currentEditingAcademicUnit = { dept: '', section: '' };
+}
+
+async function saveAcademicUnitEdit() {
+  try {
+    const newDept = (document.getElementById('editAcademicDept')?.value || '').trim();
+    const newSection = (document.getElementById('editAcademicSection')?.value || '').trim();
+    if (!newDept || !newSection) {
+      showToast('Department and section are required', 'error');
+      return;
+    }
+
+    const response = await fetch(`${API_BASE}/admin/academic-options?old_dept=${encodeURIComponent(currentEditingAcademicUnit.dept)}&old_section=${encodeURIComponent(currentEditingAcademicUnit.section)}&admin_email=${encodeURIComponent(currentUser.email)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ dept: newDept, section: newSection })
+    });
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || 'Failed to update');
+
+    showToast('✅ Department/Section updated', 'success');
+    closeEditAcademicUnitModal();
+    await loadAcademicStructure();
+  } catch (error) {
+    console.error('Failed updating academic unit:', error);
+    showToast(error.message || 'Failed to update department/section', 'error');
+  }
+}
+
+// ============== EDIT ATTENDANCE ==============
+function openEditAttendanceModal(email, subject, attended, total) {
+  document.getElementById('editAttendanceEmail').value = email || '';
+  document.getElementById('editAttendanceSubject').value = subject || '';
+  document.getElementById('editAttendanceEmailDisplay').value = email || '';
+  document.getElementById('editAttendanceSubjectDisplay').value = subject || '';
+  document.getElementById('editAttendanceAttended').value = attended || 0;
+  document.getElementById('editAttendanceTotal').value = total || 0;
+  document.getElementById('editAttendanceModal')?.classList.remove('hidden');
+}
+
+function closeEditAttendanceModal() {
+  document.getElementById('editAttendanceModal')?.classList.add('hidden');
+}
+
+async function updateAttendance() {
+  try {
+    if (!currentUser?.email) {
+      showToast('Not logged in', 'error');
+      return;
+    }
+    const email = document.getElementById('editAttendanceEmail').value;
+    const subject = document.getElementById('editAttendanceSubject').value;
+    const attended = parseInt(document.getElementById('editAttendanceAttended').value, 10);
+    const total = parseInt(document.getElementById('editAttendanceTotal').value, 10);
+
+    if (attended > total) {
+      showToast('Classes attended cannot exceed total classes', 'error');
+      return;
+    }
+
+    const response = await fetch(`${API_BASE}/admin/attendance/${encodeURIComponent(email)}/${encodeURIComponent(subject)}?admin_email=${encodeURIComponent(currentUser.email)}&attended=${attended}&total=${total}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' }
+    });
+
+    if (!response.ok) {
+      const text = await response.text().catch(() => '');
+      throw new Error(text || 'Update failed');
+    }
+
+    closeEditAttendanceModal();
+    showToast('✅ Attendance updated successfully!', 'success');
+    await loadAllAttendance();
+  } catch (error) {
+    console.error('Update attendance error:', error);
+    showToast(error.message || 'Failed to update attendance', 'error');
   }
 }
 
@@ -3587,15 +4616,22 @@ async function createAnnouncement() {
       return;
     }
 
-    const response = await fetch(`${API_BASE}/admin/announcement`, {
+    const targetDepts = Array.from(document.getElementById('newAnnTargetDepts')?.selectedOptions || []).map(option => option.value);
+    const targetSections = Array.from(document.getElementById('newAnnTargetSections')?.selectedOptions || []).map(option => option.value);
+    const targetSemesters = Array.from(document.getElementById('newAnnTargetSemesters')?.selectedOptions || []).map(option => parseInt(option.value, 10)).filter(value => !Number.isNaN(value));
+
+    const response = await fetch(`${API_BASE}/admin/announcement?admin_email=${encodeURIComponent(currentUser.email)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         title,
         body,
+        target_dept: targetDepts.length ? targetDepts[0] : 'ALL',
+        target_depts: targetDepts,
+        target_sections: targetSections,
+        target_semesters: targetSemesters,
         priority,
         image_url: image,
-        admin_email: currentUser.email
       })
     });
 
@@ -3679,16 +4715,9 @@ async function createAttendanceRecord() {
       return;
     }
 
-    const response = await fetch(`${API_BASE}/admin/attendance`, {
+    const response = await fetch(`${API_BASE}/admin/attendance?admin_email=${encodeURIComponent(currentUser.email)}&student_email=${encodeURIComponent(email)}&subject_name=${encodeURIComponent(subject)}&attended=${encodeURIComponent(attended)}&total=${encodeURIComponent(total)}`, {
       method: 'POST',
-      headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({
-        student_email: email,
-        subject_name: subject,
-        attended,
-        total,
-        admin_email: currentUser.email
-      })
+      headers: { 'Content-Type': 'application/json' }
     });
 
     if (!response.ok) throw new Error('Failed to create attendance record');
@@ -3709,6 +4738,73 @@ async function createAttendanceRecord() {
 async function uploadBulkStudents() {
   try {
     const fileInput = document.getElementById('bulkStudentFileInput');
+    const summaryEl = document.getElementById('bulkUploadSummary');
+    const errorLinkWrap = document.getElementById('bulkUploadErrorLinkWrap');
+    const errorLink = document.getElementById('bulkUploadErrorLink');
+    const notifyCheckbox = document.getElementById('bulkNotifyStudents');
+
+    if (summaryEl) summaryEl.classList.add('hidden');
+    if (errorLinkWrap) errorLinkWrap.classList.add('hidden');
+
+    if (!fileInput?.files?.length) {
+      showToast('Please select a file', 'error');
+      return;
+    }
+
+    const file = fileInput.files[0];
+    const formData = new FormData();
+    formData.append('file', file);
+    formData.append('admin_email', currentUser.email);
+    formData.append('send_notifications', notifyCheckbox?.checked ? 'true' : 'false');
+
+    const response = await fetch(`${API_BASE}/admin/students/bulk-upload`, {
+      method: 'POST',
+      body: formData
+    });
+
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.detail || 'Failed to upload');
+    }
+    
+    const data = await response.json();
+
+    if (summaryEl) {
+      summaryEl.classList.remove('hidden');
+      summaryEl.innerHTML = `
+        <div class="space-y-1">
+          <div><span class="font-semibold">Created students:</span> ${data.created_count || 0}</div>
+          <div><span class="font-semibold">Failed rows:</span> ${data.failed_count || 0}</div>
+          <div><span class="font-semibold">Parent contacts created:</span> ${data.parent_contacts_created || 0}</div>
+          <div><span class="font-semibold">Parent contacts updated:</span> ${data.parent_contacts_updated || 0}</div>
+        </div>
+      `;
+    }
+
+    if (data.error_report_download_url && errorLinkWrap && errorLink) {
+      errorLink.href = `${API_BASE}${data.error_report_download_url}`;
+      errorLinkWrap.classList.remove('hidden');
+    }
+
+    showToast(`✅ Uploaded ${data.created_count || 0} students${data.failed_count ? `, failed ${data.failed_count}` : ''}!`, 'success');
+    fileInput.value = '';
+  } catch (error) {
+    console.error('Error uploading bulk students:', error);
+    showToast(error.message || 'Failed to upload students', 'error');
+  }
+}
+
+async function uploadBulkParentContacts() {
+  try {
+    const fileInput = document.getElementById('bulkParentFileInput');
+    const summaryEl = document.getElementById('bulkParentUploadSummary');
+    const errorLinkWrap = document.getElementById('bulkParentUploadErrorLinkWrap');
+    const errorLink = document.getElementById('bulkParentUploadErrorLink');
+    const resultsBody = document.getElementById('bulkParentUploadResultsBody');
+
+    if (summaryEl) summaryEl.classList.add('hidden');
+    if (errorLinkWrap) errorLinkWrap.classList.add('hidden');
+
     if (!fileInput?.files?.length) {
       showToast('Please select a file', 'error');
       return;
@@ -3719,37 +4815,307 @@ async function uploadBulkStudents() {
     formData.append('file', file);
     formData.append('admin_email', currentUser.email);
 
-    const response = await fetch(`${API_BASE}/admin/students/bulk-upload`, {
+    const response = await fetch(`${API_BASE}/admin/parents/bulk-upload`, {
       method: 'POST',
       body: formData
     });
 
-    if (!response.ok) throw new Error('Failed to upload');
-    
+    if (!response.ok) {
+      const errorData = await response.json().catch(() => ({}));
+      throw new Error(errorData.detail || 'Failed to upload');
+    }
+
     const data = await response.json();
-    showToast(`✅ Uploaded ${data.created_count || 0} students${data.failed_count ? `, failed ${data.failed_count}` : ''}!`, 'success');
+
+    if (summaryEl) {
+      summaryEl.classList.remove('hidden');
+      summaryEl.innerHTML = `
+        <div class="space-y-1">
+          <div><span class="font-semibold">Parent contacts created:</span> ${data.created_count || 0}</div>
+          <div><span class="font-semibold">Parent contacts updated:</span> ${data.updated_count || 0}</div>
+          <div><span class="font-semibold">Failed rows:</span> ${data.failed_count || 0}</div>
+        </div>
+      `;
+    }
+
+    if (data.error_report_download_url && errorLinkWrap && errorLink) {
+      errorLink.href = `${API_BASE}${data.error_report_download_url}`;
+      errorLinkWrap.classList.remove('hidden');
+    }
+
+    if (resultsBody) {
+      const results = Array.isArray(data.results) ? data.results : [];
+      resultsBody.innerHTML = results.length
+        ? results.map(row => `
+            <tr class="hover:bg-rose-50 transition border-b">
+              <td class="px-4 py-3 text-sm text-gray-700 font-medium">${row.student_name || '-'}</td>
+              <td class="px-4 py-3 text-sm text-gray-600">${row.usn || '-'}</td>
+              <td class="px-4 py-3 text-sm text-gray-700">${row.parent_name || '-'}</td>
+              <td class="px-4 py-3 text-sm"><span class="px-2 py-1 rounded text-xs font-semibold bg-green-100 text-green-700">${row.action || 'saved'}</span></td>
+            </tr>
+          `).join('')
+        : '<tr><td colspan="4" class="px-4 py-8 text-center text-gray-400">No rows imported yet.</td></tr>';
+    }
+
+    showToast(`✅ Parent contacts processed: ${data.created_count || 0} created, ${data.updated_count || 0} updated${data.failed_count ? `, failed ${data.failed_count}` : ''}`, 'success');
     fileInput.value = '';
   } catch (error) {
-    console.error('Error uploading bulk students:', error);
-    showToast('Failed to upload students', 'error');
+    console.error('Error uploading parent contacts:', error);
+    showToast(error.message || 'Failed to upload parent contacts', 'error');
   }
 }
 
-// Add User to Firebase
+function normalizeUserRole(role) {
+  return String(role || 'STUDENT').trim().toUpperCase();
+}
+
+function openEditUserModal(user) {
+  document.getElementById('editUserEmail').dataset.originalEmail = user.email || '';
+  document.getElementById('editUserEmail').value = user.email || '';
+  document.getElementById('editUserName').value = user.name || '';
+  document.getElementById('editUserPassword').value = '';
+  document.getElementById('editUserRole').value = normalizeUserRole(user.role);
+  document.getElementById('editUserDept').value = user.dept || '';
+  document.getElementById('editUserSection').value = user.section || '';
+  document.getElementById('editUserSem').value = user.sem ?? 1;
+  document.getElementById('editUserRoll').value = user.roll_number || user.username || '';
+  document.getElementById('editUserModal')?.classList.remove('hidden');
+}
+
+function closeEditUserModal() {
+  document.getElementById('editUserModal')?.classList.add('hidden');
+}
+
+function renderUserRow(user) {
+  const safeUser = {
+    email: user.email || '',
+    name: user.name || '',
+    role: user.role || 'STUDENT',
+    dept: user.dept || '-',
+    section: user.section || '-',
+    sem: user.sem ?? '-',
+    roll_number: user.roll_number || user.username || ''
+  };
+
+  return `
+    <tr class="hover:bg-purple-50 transition border-b">
+      <td class="px-4 py-3 text-sm text-gray-700">${safeUser.email}</td>
+      <td class="px-4 py-3 text-sm text-gray-700 font-medium">${safeUser.name}</td>
+      <td class="px-4 py-3 text-sm">
+        <span class="px-2 py-1 rounded-full text-xs font-semibold ${safeUser.role === 'ADMIN' ? 'bg-red-100 text-red-700' : 'bg-blue-100 text-blue-700'}">
+          ${safeUser.role === 'ADMIN' ? '👤 ADMIN' : '👨‍🎓 STUDENT'}
+        </span>
+      </td>
+      <td class="px-4 py-3 text-sm">${safeUser.dept} / ${safeUser.section}</td>
+      <td class="px-4 py-3 text-sm">
+        <span class="px-2 py-1 rounded-full text-xs bg-green-100 text-green-700">Active</span>
+      </td>
+      <td class="px-4 py-3 text-sm space-x-2">
+        <button onclick='openEditUserModal(${JSON.stringify(safeUser)})' class="btn btn-warning btn-sm">
+          <i class="fas fa-edit"></i>Edit
+        </button>
+        <button onclick="if(confirm('Delete this user?')) deleteUser(${JSON.stringify(safeUser.email)})" class="btn btn-danger btn-sm">
+          <i class="fas fa-trash"></i>Delete
+        </button>
+      </td>
+    </tr>
+  `;
+}
+
+async function loadUsersForAdmin() {
+  try {
+    const tbody = document.getElementById('usersTableBody');
+    const summary = document.getElementById('userUploadSummary');
+    const errorLinkWrap = document.getElementById('userUploadErrorLinkWrap');
+    if (summary) summary.classList.add('hidden');
+    if (errorLinkWrap) errorLinkWrap.classList.add('hidden');
+
+    if (!tbody) return;
+    tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">Loading users...</td></tr>';
+
+    const response = await fetch(`${API_BASE}/admin/users?admin_email=${encodeURIComponent(currentUser.email)}`);
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || 'Failed to load users');
+
+    const users = Array.isArray(result.users) ? result.users : [];
+    if (users.length === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">No users found</td></tr>';
+      return;
+    }
+
+    tbody.innerHTML = users.map(renderUserRow).join('');
+  } catch (error) {
+    console.error('Error loading users:', error);
+    const tbody = document.getElementById('usersTableBody');
+    if (tbody) tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-red-400">${error.message}</td></tr>`;
+    showToast(error.message || 'Failed to load users', 'error');
+  }
+}
+
+// Add User to backend
 async function addUserToFirebase() {
   try {
-    showToast('⚠️ User management coming soon - Using admin endpoints only', 'info');
-    // User management endpoint not yet implemented in backend
-    // This feature requires backend /admin/users POST endpoint
+    const email = document.getElementById('newUserEmail')?.value?.trim();
+    const password = document.getElementById('newUserPassword')?.value?.trim();
+    const name = document.getElementById('newUserName')?.value?.trim();
+    const role = normalizeUserRole(document.getElementById('newUserRole')?.value);
+    const rollNumber = document.getElementById('newUserRoll')?.value?.trim();
+    const dept = document.getElementById('newUserDept')?.value?.trim();
+    const section = document.getElementById('newUserSection')?.value?.trim();
+    const sem = parseInt(document.getElementById('newUserSem')?.value || '1', 10);
+
+    if (!email || !name) {
+      showToast('Please fill email and name', 'error');
+      return;
+    }
+
+    const response = await fetch(`${API_BASE}/admin/users?admin_email=${encodeURIComponent(currentUser.email)}`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({
+        email,
+        name,
+        password,
+        role,
+        dept: role === 'ADMIN' ? 'ALL' : dept,
+        section: role === 'ADMIN' ? 'ALL' : section,
+        sem: role === 'ADMIN' ? 0 : sem,
+        roll_number: role === 'ADMIN' ? null : rollNumber
+      })
+    });
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || result.message || 'Failed to create user');
+
+    showToast(`✓ User ${name} added successfully!`, 'success');
+    document.getElementById('newUserEmail').value = '';
+    document.getElementById('newUserPassword').value = '';
+    document.getElementById('newUserName').value = '';
+    document.getElementById('newUserDept').value = '';
+    document.getElementById('newUserSection').value = '';
+    document.getElementById('newUserSem').value = '1';
+    document.getElementById('newUserRoll').value = '';
+    await loadUsersForAdmin();
   } catch (error) {
     console.error('Error adding user:', error);
-    showToast('User management not yet available', 'warning');
+    showToast(`Error: ${error.message}`, 'error');
+  }
+}
+
+async function uploadUsersExcel() {
+  try {
+    const input = document.getElementById('userExcelInput');
+    const file = input?.files?.[0];
+    const summaryEl = document.getElementById('userUploadSummary');
+    const errorLinkWrap = document.getElementById('userUploadErrorLinkWrap');
+    const errorLink = document.getElementById('userUploadErrorLink');
+
+    if (summaryEl) summaryEl.classList.add('hidden');
+    if (errorLinkWrap) errorLinkWrap.classList.add('hidden');
+
+    if (!file) {
+      showToast('Please select an Excel or CSV file', 'error');
+      return;
+    }
+
+    const formData = new FormData();
+    formData.append('admin_email', currentUser.email);
+    formData.append('file', file);
+
+    const response = await fetch(`${API_BASE}/admin/users/bulk-upload`, {
+      method: 'POST',
+      body: formData
+    });
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || result.message || 'Failed to upload users');
+
+    if (summaryEl) {
+      summaryEl.classList.remove('hidden');
+      summaryEl.innerHTML = `
+        <div class="space-y-1">
+          <div><span class="font-semibold">Created:</span> ${result.created_count || 0}</div>
+          <div><span class="font-semibold">Updated:</span> ${result.updated_count || 0}</div>
+          <div><span class="font-semibold">Failed:</span> ${result.failed_count || 0}</div>
+        </div>
+      `;
+    }
+
+    if (result.error_report_download_url && errorLinkWrap && errorLink) {
+      errorLink.href = `${API_BASE}${result.error_report_download_url}`;
+      errorLinkWrap.classList.remove('hidden');
+    }
+
+    input.value = '';
+    showToast('✅ User upload processed', 'success');
+    await loadUsersForAdmin();
+  } catch (error) {
+    console.error('Error uploading users:', error);
+    showToast(error.message || 'Failed to upload users', 'error');
+  }
+}
+
+async function saveUserEdit() {
+  try {
+    const originalEmail = document.getElementById('editUserEmail').dataset.originalEmail || document.getElementById('editUserEmail').value.trim().toLowerCase();
+    const payload = {
+      email: document.getElementById('editUserEmail').value.trim().toLowerCase(),
+      name: document.getElementById('editUserName').value.trim(),
+      password: document.getElementById('editUserPassword').value.trim(),
+      role: normalizeUserRole(document.getElementById('editUserRole').value),
+      dept: document.getElementById('editUserDept').value.trim(),
+      section: document.getElementById('editUserSection').value.trim(),
+      sem: parseInt(document.getElementById('editUserSem').value || '0', 10),
+      roll_number: document.getElementById('editUserRoll').value.trim()
+    };
+
+    if (!payload.email || !payload.name) {
+      showToast('Email and name are required', 'error');
+      return;
+    }
+
+    const response = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(originalEmail)}?admin_email=${encodeURIComponent(currentUser.email)}`, {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(payload)
+    });
+
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || result.message || 'Failed to update user');
+
+    showToast('✅ User updated', 'success');
+    closeEditUserModal();
+    await loadUsersForAdmin();
+  } catch (error) {
+    console.error('Error saving user edit:', error);
+    showToast(error.message || 'Failed to update user', 'error');
+  }
+}
+
+async function deleteUser(email) {
+  try {
+    const response = await fetch(`${API_BASE}/admin/users/${encodeURIComponent(email)}?admin_email=${encodeURIComponent(currentUser.email)}`, {
+      method: 'DELETE'
+    });
+    const result = await response.json().catch(() => ({}));
+    if (!response.ok) throw new Error(result.detail || result.message || 'Failed to delete user');
+
+    showToast('✅ User deleted', 'success');
+    await loadUsersForAdmin();
+  } catch (error) {
+    console.error('Error deleting user:', error);
+    showToast(error.message || 'Failed to delete user', 'error');
   }
 }
 
 // Create Academic Unit (Dept/Section)
 async function createAcademicUnit() {
   try {
+    if (!currentUser?.email) {
+      showToast('Not logged in', 'error');
+      return;
+    }
+
     const dept = document.getElementById('newDeptName')?.value?.trim();
     const section = document.getElementById('newSectionName')?.value?.trim();
 
@@ -3758,13 +5124,12 @@ async function createAcademicUnit() {
       return;
     }
 
-    const response = await fetch(`${API_BASE}/admin/academic-options`, {
+    const response = await fetch(`${API_BASE}/admin/academic-options?admin_email=${encodeURIComponent(currentUser.email)}`, {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({
         dept,
-        section,
-        admin_email: currentUser.email
+        section
       })
     });
 
@@ -3783,6 +5148,20 @@ async function createAcademicUnit() {
 // Delete Academic Unit (Department/Section)
 async function deleteAcademicUnit(dept, section) {
   try {
+    if (!currentUser?.email) {
+      showToast('Not logged in', 'error');
+      return;
+    }
+
+    const response = await fetch(`${API_BASE}/admin/academic-options?admin_email=${encodeURIComponent(currentUser.email)}&dept=${encodeURIComponent(dept)}&section=${encodeURIComponent(section)}`, {
+      method: 'DELETE'
+    });
+
+    if (!response.ok) {
+      const err = await response.json().catch(() => ({}));
+      throw new Error(err.detail || 'Failed to delete');
+    }
+
     showToast('✅ Deleted ' + dept + '/' + section, 'success');
     await loadAcademicStructure();
   } catch (error) {

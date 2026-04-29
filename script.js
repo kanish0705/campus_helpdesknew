@@ -50,6 +50,39 @@ let currentUser = null;
 let currentChatId = null;
 let messagesUnsubscriber = null;
 
+function getCurrentUserEmail() {
+  return String(currentUser?.email || currentUser?.username || '').trim();
+}
+
+function normalizeParentSearchQuery(rawValue) {
+  const raw = String(rawValue || '').trim();
+  if (!raw) return '';
+
+  const emailMatch = raw.match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+  if (emailMatch) return emailMatch[0].toLowerCase();
+
+  try {
+    const parsedUrl = new URL(raw, window.location.origin);
+    const candidates = [
+      parsedUrl.searchParams.get('email'),
+      parsedUrl.searchParams.get('student_email'),
+      parsedUrl.searchParams.get('user'),
+      parsedUrl.searchParams.get('query'),
+      parsedUrl.pathname.split('/').filter(Boolean).pop(),
+    ].filter(Boolean);
+
+    for (const candidate of candidates) {
+      const candidateMatch = String(candidate).match(/[A-Za-z0-9._%+-]+@[A-Za-z0-9.-]+\.[A-Za-z]{2,}/);
+      if (candidateMatch) return candidateMatch[0].toLowerCase();
+      if (candidate) return String(candidate).trim();
+    }
+  } catch (error) {
+    // Ignore URL parse failures and fall back to the raw value.
+  }
+
+  return raw;
+}
+
 // ============== LOGIN FUNCTIONS ==============
 
 /**
@@ -577,7 +610,8 @@ function switchView(viewName) {
     'manage-bulk-students': { title: 'Bulk Student Upload', subtitle: 'Import students in bulk' },
     'manage-users': { title: 'Manage Users', subtitle: 'Manage all users' },
     'manage-academic-structure': { title: 'Manage Dept/Section', subtitle: 'Manage academic structure' },
-    'manage-students': { title: 'Manage Students', subtitle: 'Manage student records' }
+    'manage-students': { title: 'Manage Students', subtitle: 'Manage student records' },
+    'send-parent-messages': { title: 'Send Parent Messages', subtitle: 'Communicate with parents directly' }
   };
   
   const viewInfo = titles[viewName] || { title: viewName, subtitle: '' };
@@ -590,6 +624,7 @@ function switchView(viewName) {
   else if (viewName === 'schedule') loadScheduleData();
   else if (viewName === 'announcements') loadAnnouncementsData();
   else if (viewName === 'resources') loadResourcesData();
+  else if (viewName === 'send-parent-messages') loadParentMessagingData();
 }
 
 /**
@@ -1674,6 +1709,423 @@ window.closeAdminScopeModal = closeAdminScopeModal;
 window.saveAdminScope = saveAdminScope;
 window.getAdminScope = getAdminScope;
 
+// ============== PARENT MESSAGING FUNCTIONS ==============
+
+/**
+ * Load parent messaging data
+ */
+async function loadParentMessagingData() {
+  console.log('Loading parent messaging data...');
+  try {
+    // Reset the form
+    clearMessageForm();
+    refreshMessageHistory();
+  } catch (error) {
+    console.error('Error loading parent messaging data:', error);
+    showToast('Error loading parent messaging', 'error');
+  }
+}
+
+/**
+ * Search students for parent messaging
+ */
+async function searchStudentsForParentMessage() {
+  try {
+    const adminEmail = getCurrentUserEmail();
+    const query = normalizeParentSearchQuery(document.getElementById('parentMessageSearchQuery')?.value);
+    if (!query) {
+      showToast('Please enter a search term', 'error');
+      return;
+    }
+
+    if (!adminEmail) {
+      showToast('Admin session expired. Please log in again.', 'error');
+      return;
+    }
+
+    const resultsContainer = document.getElementById('studentSearchResultsContainer');
+    if (!resultsContainer) return;
+    
+    resultsContainer.innerHTML = '<p class="text-sm text-gray-400"><i class="fas fa-spinner fa-spin mr-2"></i>Searching...</p>';
+    
+    // Call backend API to search students
+    const response = await fetch(`${API_BASE}/admin/students/search?query=${encodeURIComponent(query)}&admin_email=${encodeURIComponent(adminEmail)}`);
+    
+    if (!response.ok) {
+      throw new Error(`Search failed: ${response.statusText}`);
+    }
+
+    const students = await response.json();
+    resultsContainer.innerHTML = '';
+
+    if (students.length === 0) {
+      resultsContainer.innerHTML = '<p class="text-sm text-gray-400">No students found</p>';
+      return;
+    }
+
+    students.forEach(student => {
+      const div = document.createElement('div');
+      div.className = 'p-3 bg-blue-50 border border-blue-200 rounded-lg cursor-pointer hover:bg-blue-100 transition';
+      div.innerHTML = `
+        <div class="font-semibold text-gray-800 text-sm">${escapeHtml(student.name)}</div>
+        <div class="text-xs text-gray-600">${escapeHtml(student.email)}</div>
+        <div class="text-xs text-gray-600">${escapeHtml(student.roll_number)} | ${escapeHtml(student.dept)}-${escapeHtml(student.section)}</div>
+      `;
+      div.onclick = () => selectStudentForMessaging(student);
+      resultsContainer.appendChild(div);
+    });
+
+    showToast(`Found ${students.length} student(s)`, 'success');
+  } catch (error) {
+    console.error('Error searching students:', error);
+    showToast('Search failed: ' + error.message, 'error');
+  }
+}
+
+/**
+ * Select a student for messaging
+ */
+function selectStudentForMessaging(student) {
+  try {
+    // Store selected student
+    window.selectedStudent = student;
+    
+    // Update student info display
+    document.getElementById('selectedStudentName').textContent = escapeHtml(student.name);
+    document.getElementById('selectedStudentEmail').textContent = escapeHtml(student.email);
+    document.getElementById('selectedStudentRoll').textContent = escapeHtml(student.roll_number || 'N/A');
+    document.getElementById('selectedStudentDept').textContent = `${escapeHtml(student.dept)}-${escapeHtml(student.section)}, Sem ${student.sem}`;
+    
+    // Show selected panel
+    document.getElementById('noStudentSelectedPanel').classList.add('hidden');
+    document.getElementById('studentSelectedPanel').classList.remove('hidden');
+    
+    // Load parent contact info
+    loadParentContactInfo(student.email);
+    
+    showToast(`Selected: ${student.name}`, 'success');
+  } catch (error) {
+    console.error('Error selecting student:', error);
+    showToast('Error selecting student', 'error');
+  }
+}
+
+/**
+ * Load parent contact information
+ */
+async function loadParentContactInfo(studentEmail) {
+  try {
+    const adminEmail = getCurrentUserEmail();
+    if (!adminEmail) {
+      throw new Error('Admin session expired. Please log in again.');
+    }
+
+    const panelDiv = document.getElementById('parentContactPanel');
+    if (!panelDiv) return;
+    
+    panelDiv.innerHTML = '<p class="text-sm text-gray-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading...</p>';
+    
+    const response = await fetch(`${API_BASE}/admin/parents/${encodeURIComponent(studentEmail)}?admin_email=${encodeURIComponent(adminEmail)}`);
+    
+    if (response.status === 404) {
+      panelDiv.innerHTML = `
+        <div class="text-center py-4">
+          <p class="text-sm text-gray-600 mb-3">No parent contact on file</p>
+          <button onclick="editParentContact()" class="px-3 py-2 bg-blue-600 text-white rounded-lg hover:bg-blue-700 transition text-sm font-medium">
+            <i class="fas fa-plus mr-1"></i>Add Parent Contact
+          </button>
+        </div>
+      `;
+      return;
+    }
+
+    if (!response.ok) {
+      throw new Error(`Failed to load parent contact: ${response.statusText}`);
+    }
+
+    const parentContact = await response.json();
+    
+    panelDiv.innerHTML = `
+      <div class="space-y-2">
+        <p><span class="font-medium text-gray-700">Parent Name:</span> <span class="text-gray-600">${escapeHtml(parentContact.parent_name)}</span></p>
+        <p><span class="font-medium text-gray-700">Relationship:</span> <span class="text-gray-600">${escapeHtml(parentContact.relationship)}</span></p>
+        ${parentContact.parent_phone ? `<p><span class="font-medium text-gray-700">Phone:</span> <span class="text-gray-600"><a href="tel:${escapeHtml(parentContact.parent_phone)}" class="text-blue-600 hover:underline">${escapeHtml(parentContact.parent_phone)}</a></span></p>` : ''}
+        ${parentContact.parent_email ? `<p><span class="font-medium text-gray-700">Email:</span> <span class="text-gray-600"><a href="mailto:${escapeHtml(parentContact.parent_email)}" class="text-blue-600 hover:underline">${escapeHtml(parentContact.parent_email)}</a></span></p>` : ''}
+        ${parentContact.alternate_phone ? `<p><span class="font-medium text-gray-700">Alternate Phone:</span> <span class="text-gray-600">${escapeHtml(parentContact.alternate_phone)}</span></p>` : ''}
+      </div>
+    `;
+
+    console.log('✓ Parent contact loaded');
+  } catch (error) {
+    console.error('Error loading parent contact:', error);
+    panelDiv.innerHTML = `<p class="text-sm text-red-600">Error loading contact: ${error.message}</p>`;
+  }
+}
+
+/**
+ * Edit parent contact
+ */
+function editParentContact() {
+  try {
+    if (!window.selectedStudent) {
+      showToast('Please select a student first', 'error');
+      return;
+    }
+
+    const student = window.selectedStudent;
+    
+    // Pre-fill form with current values if they exist
+    document.getElementById('parentName').value = '';
+    document.getElementById('parentPhone').value = '';
+    document.getElementById('parentEmail').value = '';
+    document.getElementById('parentAlternate').value = '';
+    document.getElementById('parentRelationship').value = 'Father';
+
+    // Show edit form
+    document.getElementById('parentContactFormPanel').classList.remove('hidden');
+  } catch (error) {
+    console.error('Error editing parent contact:', error);
+    showToast('Error opening edit form', 'error');
+  }
+}
+
+/**
+ * Cancel parent contact edit
+ */
+function cancelParentContactEdit() {
+  try {
+    document.getElementById('parentContactFormPanel').classList.add('hidden');
+  } catch (error) {
+    console.error('Error canceling edit:', error);
+  }
+}
+
+/**
+ * Save parent contact
+ */
+async function saveParentContact() {
+  try {
+    if (!window.selectedStudent) {
+      showToast('No student selected', 'error');
+      return;
+    }
+
+    const adminEmail = getCurrentUserEmail();
+    if (!adminEmail) {
+      showToast('Admin session expired. Please log in again.', 'error');
+      return;
+    }
+
+    const studentEmail = window.selectedStudent.email;
+    const parentName = document.getElementById('parentName')?.value?.trim();
+    const parentPhone = document.getElementById('parentPhone')?.value?.trim();
+    const parentEmail = document.getElementById('parentEmail')?.value?.trim();
+    const parentAlternate = document.getElementById('parentAlternate')?.value?.trim();
+    const parentRelationship = document.getElementById('parentRelationship')?.value;
+
+    if (!parentName) {
+      showToast('Parent name is required', 'error');
+      return;
+    }
+
+    if (!parentPhone && !parentEmail) {
+      showToast('At least one contact method (phone or email) is required', 'error');
+      return;
+    }
+
+    const payload = {
+      student_email: studentEmail,
+      parent_name: parentName,
+      parent_phone: parentPhone || null,
+      parent_email: parentEmail || null,
+      alternate_phone: parentAlternate || null,
+      relationship: parentRelationship
+    };
+
+    const response = await fetch(`${API_BASE}/admin/parents/${encodeURIComponent(studentEmail)}?admin_email=${encodeURIComponent(adminEmail)}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.detail || 'Failed to save parent contact');
+    }
+
+    const result = await response.json();
+    showToast(`✓ Parent contact ${result.action}`, 'success');
+    
+    // Reload parent contact info
+    loadParentContactInfo(studentEmail);
+    
+    // Hide form
+    document.getElementById('parentContactFormPanel').classList.add('hidden');
+  } catch (error) {
+    console.error('Error saving parent contact:', error);
+    showToast('Error: ' + error.message, 'error');
+  }
+}
+
+/**
+ * Send message to parent
+ */
+async function sendParentMessage() {
+  try {
+    if (!window.selectedStudent) {
+      showToast('Please select a student first', 'error');
+      return;
+    }
+
+    const adminEmail = getCurrentUserEmail();
+    if (!adminEmail) {
+      showToast('Admin session expired. Please log in again.', 'error');
+      return;
+    }
+
+    const messageType = document.getElementById('messageType')?.value || 'SMS';
+    const subject = document.getElementById('messageSubject')?.value?.trim() || '';
+    const messageBody = document.getElementById('messageBody')?.value?.trim();
+
+    if (!messageBody) {
+      showToast('Message body cannot be empty', 'error');
+      return;
+    }
+
+    if (messageBody.length > 1000) {
+      showToast('Message is too long (max 1000 characters)', 'error');
+      return;
+    }
+
+    const studentEmail = window.selectedStudent.email;
+
+    const payload = {
+      student_email: studentEmail,
+      message_type: messageType,
+      subject: subject,
+      message_body: messageBody,
+      template_used: null
+    };
+
+    // Send message via API
+    const sendBtn = document.getElementById('sendParentMessageBtn') || document.querySelector('button[onclick="sendParentMessage()"]');
+    sendBtn.disabled = true;
+    sendBtn.innerHTML = '<i class="fas fa-spinner fa-spin mr-2"></i>Sending...';
+
+    const response = await fetch(`${API_BASE}/admin/send-parent-message?admin_email=${encodeURIComponent(adminEmail)}`, {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json'
+      },
+      body: JSON.stringify(payload)
+    });
+
+    sendBtn.disabled = false;
+    sendBtn.innerHTML = '<i class="fas fa-paper-plane mr-2"></i>Send Message';
+
+    if (!response.ok) {
+      const error = await response.json();
+      throw new Error(error.detail || 'Failed to send message');
+    }
+
+    const result = await response.json();
+    showToast(`✓ Message sent to ${result.parent_name}!`, 'success');
+    
+    // Clear form
+    clearMessageForm();
+    
+    // Refresh message history
+    refreshMessageHistory();
+  } catch (error) {
+    console.error('Error sending message:', error);
+    showToast('Error: ' + error.message, 'error');
+  }
+}
+
+/**
+ * Clear message form
+ */
+function clearMessageForm() {
+  try {
+    document.getElementById('messageType').value = 'SMS';
+    document.getElementById('messageSubject').value = '';
+    document.getElementById('messageBody').value = '';
+  } catch (error) {
+    console.error('Error clearing form:', error);
+  }
+}
+
+/**
+ * Refresh message history
+ */
+async function refreshMessageHistory() {
+  try {
+    const adminEmail = getCurrentUserEmail();
+    if (!adminEmail) {
+      throw new Error('Admin session expired. Please log in again.');
+    }
+
+    const tbody = document.getElementById('messageHistoryBody');
+    if (!tbody) return;
+    
+    tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-gray-500"><i class="fas fa-spinner fa-spin mr-2"></i>Loading message history...</td></tr>';
+    
+    const response = await fetch(`${API_BASE}/admin/parent-messages?admin_email=${encodeURIComponent(adminEmail)}&limit=50`);
+    
+    if (!response.ok) {
+      throw new Error(`Failed to load message history: ${response.statusText}`);
+    }
+
+    const result = await response.json();
+    tbody.innerHTML = '';
+
+    if (result.count === 0) {
+      tbody.innerHTML = '<tr><td colspan="6" class="px-4 py-8 text-center text-gray-400">No messages sent yet</td></tr>';
+      return;
+    }
+
+    result.messages.forEach(msg => {
+      const row = document.createElement('tr');
+      row.className = 'border-t border-gray-100 hover:bg-gray-50 transition';
+      
+      const statusBadgeClass = msg.status === 'SENT' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700';
+      const typeIcon = msg.message_type === 'SMS' ? '📱' : msg.message_type === 'EMAIL' ? '📧' : '📱📧';
+      
+      row.innerHTML = `
+        <td class="px-4 py-3 text-sm text-gray-700">${escapeHtml(msg.student_name)}</td>
+        <td class="px-4 py-3 text-sm text-gray-700">${escapeHtml(msg.parent_name)}</td>
+        <td class="px-4 py-3 text-sm text-gray-600">${typeIcon} ${escapeHtml(msg.message_type)}</td>
+        <td class="px-4 py-3 text-sm text-gray-600 max-w-xs truncate">${escapeHtml(msg.message_preview)}</td>
+        <td class="px-4 py-3 text-sm text-gray-600">${new Date(msg.sent_at).toLocaleString()}</td>
+        <td class="px-4 py-3 text-sm"><span class="px-2 py-1 ${statusBadgeClass} rounded text-xs font-semibold">${msg.status}</span></td>
+      `;
+      tbody.appendChild(row);
+    });
+
+    console.log(`✓ Loaded ${result.count} messages`);
+  } catch (error) {
+    console.error('Error loading message history:', error);
+    const tbody = document.getElementById('messageHistoryBody');
+    if (tbody) {
+      tbody.innerHTML = `<tr><td colspan="6" class="px-4 py-8 text-center text-red-600">Error loading history: ${error.message}</td></tr>`;
+    }
+  }
+}
+
+// Add to global window object
+window.loadParentMessagingData = loadParentMessagingData;
+window.searchStudentsForParentMessage = searchStudentsForParentMessage;
+window.selectStudentForMessaging = selectStudentForMessaging;
+window.loadParentContactInfo = loadParentContactInfo;
+window.editParentContact = editParentContact;
+window.cancelParentContactEdit = cancelParentContactEdit;
+window.saveParentContact = saveParentContact;
+window.sendParentMessage = sendParentMessage;
+window.clearMessageForm = clearMessageForm;
+window.refreshMessageHistory = refreshMessageHistory;
+
 // ============== EXPORTS ==============
 export {
   login,
@@ -1696,5 +2148,14 @@ export {
   deleteTimetableEntry,
   createAnnouncement,
   loadAllAnnouncements,
-  deleteAnnouncement
+  deleteAnnouncement,
+  loadParentMessagingData,
+  searchStudentsForParentMessage,
+  selectStudentForMessaging,
+  loadParentContactInfo,
+  editParentContact,
+  saveParentContact,
+  sendParentMessage,
+  clearMessageForm,
+  refreshMessageHistory
 };
